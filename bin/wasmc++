@@ -1,0 +1,9 @@
+#!/bin/bash
+# C++ driver for wasm32-linux-musl: stock clang-19 via wasmcc + libc++/libc++abi/libunwind installed in deps/ (recipe libcxx). C++23, wasm exceptions, RTTI on.
+# Use like g++: wasmc++ -Os a.cpp b.cpp -o prog     (-c compiles only). Env: DEPS (default $KIT/deps)
+D=${DEPS:-$(cd "$(dirname "$(readlink -f "$0")")/.." && pwd)/deps}
+[ -f "$D/lib/libc++.a" ] || { echo "wasmc++: $D/lib/libc++.a missing: build recipes/libcxx first" >&2; exit 1; }
+for a in "$@"; do case "$a" in -c|-S|-E|-M|-MM) C=1;; esac; done
+F=(-nostdinc++ -isystem "$D/include/c++/v1" -fwasm-exceptions -mexception-handling -fdeclspec -Wno-\#warnings)
+case " $* " in *" -std="*) ;; *) F+=(-std=c++23);; esac
+if [ -n "$C" ]; then exec wasmcc "${F[@]}" "$@"; else exec wasmcc "${F[@]}" "$@" "$D/lib/libc++.a" "$D/lib/libc++abi.a" "$D/lib/libunwind.a"; fi

@@ -1,0 +1,26 @@
+name: Update recipes from Ubuntu devel
+on:
+  schedule: [{cron: "17 5 * * 1"}]      # Mondays; Renovate (renovate.json) covers the GitHub-tag recipes, this covers SRC_URL tarball recipes
+  workflow_dispatch:
+permissions:
+  contents: write
+  pull-requests: write
+jobs:
+  update:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          # A PR opened with the default GITHUB_TOKEN does NOT start the build-publish "check" run. Use a fine-grained PAT (contents + pull requests) stored as UPDATE_PAT.
+          token: ${{ secrets.UPDATE_PAT }}
+      - name: Rewrite recipes (sha512 from the signed index is verified, sha256 computed)
+        run: python3 scripts/update-recipes.py --apply | tee "$RUNNER_TEMP/update.txt"
+      - name: Open a pull request
+        env:
+          GH_TOKEN: ${{ secrets.UPDATE_PAT }}
+        run: |
+          git diff --quiet && { echo "nothing to update"; exit 0; }
+          b="update-recipes-$(date +%Y%m%d)"
+          git config user.name "recipe-updater"; git config user.email "recipe-updater@users.noreply.github.com"
+          git checkout -b "$b"; git commit -qam "recipes: update from Ubuntu devel"; git push -q origin "$b"
+          gh pr create --title "recipes: update from Ubuntu devel" --body-file "$RUNNER_TEMP/update.txt" --base main --head "$b"

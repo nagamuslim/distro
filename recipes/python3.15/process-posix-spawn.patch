@@ -1,0 +1,289 @@
+diff --git a/Lib/multiprocessing/context.py b/Lib/multiprocessing/context.py
+index 6a83a86..21dd08b 100644
+--- a/Lib/multiprocessing/context.py
++++ b/Lib/multiprocessing/context.py
+@@ -338,8 +338,14 @@ def _check_available(self):
+         'spawn': SpawnContext(),
+         'forkserver': ForkServerContext(),
+     }
++    if not hasattr(os, 'fork'):
++        # Platforms without fork() (e.g. wasm) only have the spawn context.
++        _concrete_contexts = {'spawn': SpawnContext()}
+ 
+     def _get_platform_default_context():
++        if not hasattr(os, 'fork'):
++            # forkserver needs fork(); spawn is the only usable method.
++            return _concrete_contexts['spawn']
+         # bpo-33725: running arbitrary code after fork() is no longer reliable
+         # on macOS since macOS 10.14 (Mojave). Use spawn by default instead.
+         # gh-84559: We changed everyones default to a thread safeish one in 3.14.
+diff --git a/Lib/multiprocessing/resource_tracker.py b/Lib/multiprocessing/resource_tracker.py
+index d3328a8..0185e1a 100644
+--- a/Lib/multiprocessing/resource_tracker.py
++++ b/Lib/multiprocessing/resource_tracker.py
+@@ -44,7 +44,10 @@ def cleanup_noop(name):
+ 
+ if os.name == 'posix':
+     import _multiprocessing
+-    import _posixshmem
++    try:
++        import _posixshmem
++    except ImportError:
++        _posixshmem = None
+ 
+     # Use sem_unlink() to clean up named semaphores.
+     #
+@@ -53,7 +56,8 @@ def cleanup_noop(name):
+     # ever opened, so no cleanup would be necessary.
+     if hasattr(_multiprocessing, 'sem_unlink'):
+         _CLEANUP_FUNCS['semaphore'] = _multiprocessing.sem_unlink
+-    _CLEANUP_FUNCS['shared_memory'] = _posixshmem.shm_unlink
++    if _posixshmem is not None:
++        _CLEANUP_FUNCS['shared_memory'] = _posixshmem.shm_unlink
+ 
+ 
+ class ReentrantCallError(RuntimeError):
+diff --git a/Lib/multiprocessing/util.py b/Lib/multiprocessing/util.py
+index 28d5d30..ffcbe0c 100644
+--- a/Lib/multiprocessing/util.py
++++ b/Lib/multiprocessing/util.py
+@@ -575,8 +575,28 @@ def _flush_std_streams():
+ #
+ 
+ def spawnv_passfds(path, args, passfds):
+-    import _posixsubprocess
+     passfds = tuple(sorted(map(int, passfds)))
++    try:
++        import _posixsubprocess
++    except ImportError:
++        # No fork(): launch with posix_spawn(). POSIX_SPAWN_DUP2 with equal
++        # descriptors clears FD_CLOEXEC.
++        file_actions = [
++            (os.POSIX_SPAWN_DUP2, fd, fd) for fd in passfds
++        ]
++        try:
++            open_fds = sorted(map(int, os.listdir('/proc/self/fd')))
++        except OSError as exc:
++            raise NotImplementedError(
++                "spawnv_passfds requires /proc/self/fd without fork()"
++            ) from exc
++        keep = set(passfds)
++        file_actions.extend(
++            (os.POSIX_SPAWN_CLOSE, fd)
++            for fd in open_fds if fd >= 3 and fd not in keep
++        )
++        return os.posix_spawn(path, args, os.environ,
++                              file_actions=file_actions)
+     errpipe_read, errpipe_write = os.pipe()
+     try:
+         return _posixsubprocess.fork_exec(
+diff --git a/Lib/subprocess.py b/Lib/subprocess.py
+index 4a956cd..7b5b8d4 100644
+--- a/Lib/subprocess.py
++++ b/Lib/subprocess.py
+@@ -76,6 +76,9 @@
+ 
+ # some platforms do not support subprocesses
+ _can_fork_exec = sys.platform not in {"emscripten", "wasi", "ios", "tvos", "watchos"}
++# Becomes True below iff _posixsubprocess is importable. On fork-less platforms
++# (e.g. wasm) that module is not built and subprocess uses os.posix_spawn only.
++_HAVE_FORK_EXEC = False
+ 
+ if _mswindows:
+     import _winapi
+@@ -103,7 +106,12 @@
+                     "CREATE_DEFAULT_ERROR_MODE", "CREATE_BREAKAWAY_FROM_JOB"])
+ else:
+     if _can_fork_exec:
+-        from _posixsubprocess import fork_exec as _fork_exec
++        try:
++            from _posixsubprocess import fork_exec as _fork_exec
++            _HAVE_FORK_EXEC = True
++        except ImportError:
++            # No fork() on this platform (wasm): _posixsubprocess is absent.
++            _fork_exec = None
+         # used in methods that are called by __del__
+         class _del_safe:
+             waitpid = os.waitpid
+@@ -929,6 +937,11 @@ def _can_use_kqueue():
+ _USE_POSIX_SPAWN = _use_posix_spawn()
+ _HAVE_POSIX_SPAWN_CLOSEFROM = hasattr(os, 'POSIX_SPAWN_CLOSEFROM')
+ 
++if _can_fork_exec and not _HAVE_FORK_EXEC:
++    # Without fork()/_posixsubprocess, os.posix_spawn() is the only launcher,
++    # so use it unconditionally regardless of the libc heuristics above.
++    _USE_POSIX_SPAWN = True
++
+ 
+ class Popen:
+     """ Execute a child program in a new process.
+@@ -1950,6 +1963,7 @@ def _get_handles(self, stdin, stdout, stderr):
+ 
+ 
+         def _posix_spawn(self, args, executable, env, restore_signals, close_fds,
++                         pass_fds, cwd, start_new_session, process_group,
+                          p2cread, p2cwrite,
+                          c2pread, c2pwrite,
+                          errread, errwrite):
+@@ -1964,7 +1978,14 @@ def _posix_spawn(self, args, executable, env, restore_signals, close_fds,
+                         sigset.append(signum)
+                 kwargs['setsigdef'] = sigset
+ 
++            if start_new_session:
++                kwargs['setsid'] = True
++            if process_group != -1:
++                kwargs['setpgroup'] = process_group
++
+             file_actions = []
++            if cwd is not None:
++                file_actions.append((os.POSIX_SPAWN_CHDIR, cwd))
+             for fd in (p2cwrite, c2pread, errread):
+                 if fd != -1:
+                     file_actions.append((os.POSIX_SPAWN_CLOSE, fd))
+@@ -1975,9 +1996,28 @@ def _posix_spawn(self, args, executable, env, restore_signals, close_fds,
+             ):
+                 if fd != -1:
+                     file_actions.append((os.POSIX_SPAWN_DUP2, fd, fd2))
++            file_actions.extend(
++                (os.POSIX_SPAWN_DUP2, fd, fd) for fd in pass_fds
++            )
+ 
+             if close_fds:
+-                file_actions.append((os.POSIX_SPAWN_CLOSEFROM, 3))
++                if _HAVE_POSIX_SPAWN_CLOSEFROM and not pass_fds:
++                    file_actions.append((os.POSIX_SPAWN_CLOSEFROM, 3))
++                else:
++                    # musl has no closefrom action. Enumerate in the parent,
++                    # then close in ascending order after stdio duplication.
++                    # Ascending order also makes musl safely relocate its
++                    # internal error pipe if it reuses listdir's directory fd.
++                    try:
++                        open_fds = sorted(map(int, os.listdir('/proc/self/fd')))
++                    except OSError as exc:
++                        raise NotImplementedError(
++                            "close_fds requires /proc/self/fd without "
++                            "POSIX_SPAWN_CLOSEFROM") from exc
++                    file_actions.extend(
++                        (os.POSIX_SPAWN_CLOSE, fd)
++                        for fd in open_fds
++                        if fd >= 3 and fd not in pass_fds)
+ 
+             if file_actions:
+                 kwargs['file_actions'] = file_actions
+@@ -2023,6 +2063,53 @@ def _execute_child(self, args, executable, preexec_fn, close_fds,
+ 
+             sys.audit("subprocess.Popen", executable, args, cwd, env)
+ 
++            if not _HAVE_FORK_EXEC:
++                # No fork(): _posixsubprocess is absent, so every child is
++                # launched with os.posix_spawn(). Reject every option musl's
++                # spawn attributes/file actions cannot actually honour.
++                if preexec_fn is not None:
++                    raise NotImplementedError(
++                        "preexec_fn is not supported without fork()")
++                for option, value in (("group", gid),
++                                      ("extra_groups", gids),
++                                      ("user", uid)):
++                    if value is not None:
++                        raise NotImplementedError(
++                            f"{option} is not supported without fork()")
++                if umask >= 0:
++                    raise NotImplementedError(
++                        "umask is not supported without fork()")
++
++                if os.path.dirname(executable):
++                    executable_list = (executable,)
++                else:
++                    # Match os._execvpe(): executable candidates are bytes on
++                    # POSIX even when PATH entries from env are strings.
++                    encoded_executable = os.fsencode(executable)
++                    executable_list = tuple(
++                        os.path.join(os.fsencode(spawn_dir), encoded_executable)
++                        for spawn_dir in os.get_exec_path(env))
++
++                saved_exc = None
++                for spawn_executable in executable_list:
++                    try:
++                        self._posix_spawn(
++                            args, spawn_executable, env, restore_signals,
++                            close_fds, pass_fds, cwd, start_new_session,
++                            process_group,
++                            p2cread, p2cwrite, c2pread, c2pwrite,
++                            errread, errwrite)
++                        return
++                    except (FileNotFoundError, NotADirectoryError) as exc:
++                        last_exc = exc
++                    except OSError as exc:
++                        last_exc = exc
++                        if saved_exc is None:
++                            saved_exc = exc
++                if saved_exc is not None:
++                    raise saved_exc
++                raise last_exc
++
+             if (_USE_POSIX_SPAWN
+                     and os.path.dirname(executable)
+                     and preexec_fn is None
+@@ -2039,6 +2126,8 @@ def _execute_child(self, args, executable, preexec_fn, close_fds,
+                     and uid is None
+                     and umask < 0):
+                 self._posix_spawn(args, executable, env, restore_signals, close_fds,
++                                  pass_fds, cwd, start_new_session,
++                                  process_group,
+                                   p2cread, p2cwrite,
+                                   c2pread, c2pwrite,
+                                   errread, errwrite)
+diff --git a/Modules/posixmodule.c b/Modules/posixmodule.c
+index 7cddbe7..69a2354 100644
+--- a/Modules/posixmodule.c
++++ b/Modules/posixmodule.c
+@@ -7647,6 +7647,9 @@ enum posix_spawn_file_actions_identifier {
+     POSIX_SPAWN_OPEN,
+     POSIX_SPAWN_CLOSE,
+     POSIX_SPAWN_DUP2
++#ifdef HAVE_POSIX_SPAWN_FILE_ACTIONS_ADDCHDIR_NP
++    ,POSIX_SPAWN_CHDIR
++#endif
+ #ifdef HAVE_POSIX_SPAWN_FILE_ACTIONS_ADDCLOSEFROM_NP
+     ,POSIX_SPAWN_CLOSEFROM
+ #endif
+@@ -7891,6 +7894,29 @@ parse_file_actions(PyObject *file_actions,
+                 }
+                 break;
+             }
++#ifdef HAVE_POSIX_SPAWN_FILE_ACTIONS_ADDCHDIR_NP
++            case POSIX_SPAWN_CHDIR: {
++                PyObject *path;
++                if (!PyArg_ParseTuple(file_action, "OO&"
++                        ";A chdir file_action tuple must have 2 elements",
++                        &tag_obj, PyUnicode_FSConverter, &path))
++                {
++                    goto fail;
++                }
++                if (PyList_Append(temp_buffer, path)) {
++                    Py_DECREF(path);
++                    goto fail;
++                }
++                errno = posix_spawn_file_actions_addchdir_np(file_actionsp,
++                        PyBytes_AS_STRING(path));
++                Py_DECREF(path);
++                if (errno) {
++                    posix_error();
++                    goto fail;
++                }
++                break;
++            }
++#endif
+ #ifdef HAVE_POSIX_SPAWN_FILE_ACTIONS_ADDCLOSEFROM_NP
+             case POSIX_SPAWN_CLOSEFROM: {
+                 int fd;
+@@ -18420,6 +18446,9 @@ all_ins(PyObject *m)
+     if (PyModule_AddIntConstant(m, "POSIX_SPAWN_OPEN", POSIX_SPAWN_OPEN)) return -1;
+     if (PyModule_AddIntConstant(m, "POSIX_SPAWN_CLOSE", POSIX_SPAWN_CLOSE)) return -1;
+     if (PyModule_AddIntConstant(m, "POSIX_SPAWN_DUP2", POSIX_SPAWN_DUP2)) return -1;
++#ifdef HAVE_POSIX_SPAWN_FILE_ACTIONS_ADDCHDIR_NP
++    if (PyModule_AddIntConstant(m, "POSIX_SPAWN_CHDIR", POSIX_SPAWN_CHDIR)) return -1;
++#endif
+ #ifdef HAVE_POSIX_SPAWN_FILE_ACTIONS_ADDCLOSEFROM_NP
+     if (PyModule_AddIntMacro(m, POSIX_SPAWN_CLOSEFROM)) return -1;
+ #endif
