@@ -1,0 +1,121 @@
+{
+ "recipes": {
+  "ffmpeg": {
+   "file": "ffmpeg-9.1-r3.apk",
+   "hash": "a8637988cdcbace906e1a4c8d82582a248858cc56d3b3ecc50094648e806de12"
+  },
+  "htop": {
+   "file": "htop-3.5.3-r1.apk",
+   "hash": "fef364ab0325e3c08badc53dbb81710aa5eb2b2d0869796c2d8e8c10e3c89f99"
+  },
+  "jq": {
+   "file": "jq-1.8.2-r1.apk",
+   "hash": "8e7654f351451cca1fe0b42e20f63df8ade2ed7a698ab68922118c93f64e7f56"
+  },
+  "lame": {
+   "file": "lame-4.0-r1.apk",
+   "hash": "84a8dcd284cbd0f54ff2943db00e878616bcff2e4091e4959bde2200416987a0"
+  },
+  "libjpeg-turbo": {
+   "file": "libjpeg-turbo-3.1.3-r1.apk",
+   "hash": "3ffdf88b2746154c9c99827ca124f43881f13a157cf53d37699cb03cd5b27489"
+  },
+  "libogg": {
+   "file": "libogg-1.3.6-r1.apk",
+   "hash": "e378ffbc48099f661d881fd8ea09d9b38472214f6d589d6eb7b3094d0f997f71"
+  },
+  "libopus": {
+   "file": "libopus-1.6.1-r1.apk",
+   "hash": "5906da08fe4062623355f006ed834fdb11cd96733bd7a38a8eaf165380aece57"
+  },
+  "libpng": {
+   "file": "libpng-1.6.59-r1.apk",
+   "hash": "63faf03f08cda64e382870a72d09e6f068ea07cce47e4ac46891497eb4c185c2"
+  },
+  "libvncserver": {
+   "file": "libvncserver-0.9.15-r1.apk",
+   "hash": "5739bbafb54766553748d665f126ca24b51527eee60bc7e6e02682f58e7fc8b6"
+  },
+  "libvorbis": {
+   "file": "libvorbis-1.3.7-r1.apk",
+   "hash": "4724f43bb45f36bf9c7acdba0e4305b2427b1a8cada49ea214ea72d5c0aeb94f"
+  },
+  "libwebp": {
+   "file": "libwebp-1.6.0-r1.apk",
+   "hash": "cb3c4c407f5a6fd8ae1802ba5417b7f8654816172ffffc8a2313769745883b7e"
+  },
+  "nano": {
+   "file": "nano-9.3-r1.apk",
+   "hash": "2e261e0a08d006e36efb9d051bcd6758977f85177817d9d85fa568ca1c0a2115"
+  },
+  "x264": {
+   "file": "x264-0.165.3223-r1.apk",
+   "hash": "37dfdff5a8f40a581121888000c68049709e3665596fe5163029197a69551777"
+  }
+ },
+ "shards": {
+  "1": [
+   "apk-tools-3.0.5-r0.apk",
+   "bash-5.3-r0.apk",
+   "basic-init-0.0.0-r0.apk",
+   "busybox-1.37.0-r0.apk",
+   "bzip2-1.0.8-r0.apk",
+   "ca-certificates-3.125-r0.apk",
+   "coreutils-9.7-r0.apk",
+   "curl-8.21.0-r0.apk",
+   "diffutils-3.10-r0.apk",
+   "dropbear-2026.92-r0.apk",
+   "e2fsprogs-1.47.4-r0.apk",
+   "erofs-utils-1.9.4-r0.apk",
+   "ffmpeg-9.1-r2.apk",
+   "ffmpeg-9.1-r3.apk",
+   "file-5.48-r0.apk",
+   "findutils-4.10.0-r0.apk",
+   "gawk-5.3.1-r0.apk",
+   "git-2.55.0-r0.apk",
+   "grep-3.11-r0.apk",
+   "htop-3.5.3-r0.apk",
+   "htop-3.5.3-r1.apk",
+   "jq-1.8.2-r0.apk",
+   "jq-1.8.2-r1.apk",
+   "lame-4.0-r0.apk",
+   "lame-4.0-r1.apk",
+   "less-668-r0.apk",
+   "libjpeg-turbo-3.1.3-r0.apk",
+   "libjpeg-turbo-3.1.3-r1.apk",
+   "libogg-1.3.6-r0.apk",
+   "libogg-1.3.6-r1.apk",
+   "libopus-1.6.1-r0.apk",
+   "libopus-1.6.1-r1.apk",
+   "libpng-1.6.59-r0.apk",
+   "libpng-1.6.59-r1.apk",
+   "libvncserver-0.9.15-r0.apk",
+   "libvncserver-0.9.15-r1.apk",
+   "libvorbis-1.3.7-r0.apk",
+   "libvorbis-1.3.7-r1.apk",
+   "libwebp-1.6.0-r0.apk",
+   "libwebp-1.6.0-r1.apk",
+   "lowland-boot-0.1794062948-r0.apk",
+   "lua-5.4.8-r0.apk",
+   "make-4.4.1-r0.apk",
+   "nano-9.3-r0.apk",
+   "nano-9.3-r1.apk",
+   "ncurses-6.6-r0.apk",
+   "openssl-3.5.7-r0.apk",
+   "patch-2.7.6-r0.apk",
+   "python-3.13.14-r0.apk",
+   "python-3.15.2-r0.apk",
+   "quickjs-0.15.1-r0.apk",
+   "readline-8.3-r0.apk",
+   "sed-4.9-r0.apk",
+   "sqlite3-3.51.0-r0.apk",
+   "tar-1.35-r0.apk",
+   "util-linux-2.42.2-r0.apk",
+   "x264-0.165.3223-r0.apk",
+   "x264-0.165.3223-r1.apk",
+   "xz-5.6.4-r0.apk",
+   "zlib-1.3.1-r0.apk",
+   "zstd-1.5.6-r0.apk"
+  ]
+ }
+}
