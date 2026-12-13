@@ -1,0 +1,3 @@
+#!/bin/bash
+: "${KIT:?source env.sh first}"
+exec python3 "$KIT/tools/wasm_test.py" "$@"

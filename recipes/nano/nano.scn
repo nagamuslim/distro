@@ -1,0 +1,19 @@
+# nano TUI test: edit (incl. UTF-8), save, search, quit, verify the file on disk.   (the guest shell already has LANG=C.UTF-8)
+send cd /tmp && rm -f t.txt\r
+send nano t.txt\r
+expect GNU nano 9\.3
+send hello lowland nano\r
+send héllo 日本 utf8
+expect héllo 日本 utf8
+key ctrl-o
+expect Write to File
+key enter
+expect Wrote 2 lines
+key ctrl-w
+expect Search:
+send lowland\r
+sleep 1
+key ctrl-x
+sh cat /tmp/t.txt => hello lowland nano
+sh grep -c 'héllo 日本 utf8' /tmp/t.txt => 1
+sh wc -l < /tmp/t.txt => ^\s*2$

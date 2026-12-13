@@ -1,0 +1,9 @@
+#!/bin/bash
+# wasm-cmake /path/to/src [cmake args]   (run inside an out-of-tree build dir) - cmake for wasm32-linux-musl.  Libraries get prefix "/" like the lowland packages.
+# The path remapping map for wasmcc is written to ./.wasmcc-map exactly like wasm-configure does.
+set -e; : "${KIT:?source env.sh first}"
+src=$(realpath "${1:?path to the source dir with CMakeLists.txt}"); shift; bld=$PWD
+echo "$src=/src $bld=/build $KIT=/kit" > "$bld/.wasmcc-map"
+export PKG_CONFIG_LIBDIR=$DEPS/lib/pkgconfig PKG_CONFIG_SYSROOT_DIR=$DEPS PKG_CONFIG_PATH=
+exec cmake -G "Unix Makefiles" -DCMAKE_TOOLCHAIN_FILE="$KIT/cmake/wasm32-linux-musl.cmake" -DCMAKE_INSTALL_PREFIX=/ -DCMAKE_BUILD_TYPE=Release \
+  -DCMAKE_INSTALL_LIBDIR=lib -DCMAKE_INSTALL_INCLUDEDIR=include "$src" "$@"

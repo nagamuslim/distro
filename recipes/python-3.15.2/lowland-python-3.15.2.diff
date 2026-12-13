@@ -1,0 +1,539 @@
+diff --git a/distro/python/package.nix b/distro/python/package.nix
+index 6065967..d59d187 100644
+--- a/distro/python/package.nix
++++ b/distro/python/package.nix
+@@ -1,9 +1,14 @@
+ {
+   pkgs,
+   stdenv,
+-  src ? pkgs.fetchzip {
+-    url = "https://www.python.org/ftp/python/3.13.14/Python-3.13.14.tar.xz";
+-    hash = "sha256-v1lJgk5aS5tS19HH8k6cs5NlFpTDtmFOWSepvldlVm8=";
++  # GitHub archive of the v3.15.2 tag (python.org was not reachable when this was
++  # written). The NAR hash was computed with a hand-written hasher that reproduced
++  # this repo's zstd hash exactly; if Nix reports a mismatch, use Nix's value.
++  src ? pkgs.fetchFromGitHub {
++    owner = "python";
++    repo = "cpython";
++    rev = "v3.15.2";
++    hash = "sha256-diRBF/d5YEBiiuTbCitkcBCbwEdpAboud6+7G2Cs59I=";
+   },
+   zlib,
+   bzip2,
+@@ -19,9 +24,17 @@
+ }:
+ 
+ let
++  # The freeze/regen steps run a host interpreter built from the *same* source tree.
++  # nixpkgs' python315 at the pinned rev is 3.15.0b4, whose compiler/opcode metadata
++  # differ from 3.15.2, so build it from our source (untested with Nix).
++  buildPython = pkgs.python315.overrideAttrs (_: {
++    version = "3.15.2";
++    inherit src;
++  });
++
+   package = stdenv.mkDerivation (finalAttrs: {
+     pname = "python";
+-    version = "3.13.14";
++    version = "3.15.2";
+     inherit src;
+     # A general-purpose interpreter: the interpreter check alone peaks at
+     # about 120 MiB, half the platform default maximum.
+@@ -61,10 +74,10 @@ let
+     configureFlags = [
+       # The APK is installed at / in the guest. Compile the FHS prefix into
+       # getpath and stage it under $out with DESTDIR below, so Python finds
+-      # /usr/lib/python3.13 without PYTHONHOME or a Nix store path.
++      # /usr/lib/python3.15 without PYTHONHOME or a Nix store path.
+       "--prefix=/usr"
+       "--disable-shared"
+-      "--with-build-python=${pkgs.python313}/bin/python3"
++      "--with-build-python=${buildPython}/bin/python3"
+       # No pip, and it is not worth chasing. Two independent blockers:
+       # (1) --with-ensurepip=install misfires on a cross build: the Makefile hook
+       #     runs the *build-host* python with --root=/, so pip lands in the host
+@@ -84,6 +97,12 @@ let
+       # malloc-based arenas, so pymalloc still works.
+       "--without-mimalloc"
+ 
++      # 3.15 removed the implicit fallback to the bundled libmpdec (3.13 used it
++      # silently); without this flag _decimal becomes the pure-Python module.
++      "--with-system-libmpdec=no"
++      # sys.remote_exec / the sampling profiler read other processes' memory.
++      "--without-remote-debug"
++
+       # Cross builds can't probe for /dev/ptmx; the guest mounts devpts and has
+       # a working /dev/ptmx, so answer yes. There is no legacy /dev/ptc.
+       "ac_cv_file__dev_ptmx=yes"
+@@ -110,6 +129,9 @@ let
+       "py_cv_module__posixsubprocess=n/a" # fork_exec: no usable fork(); see patch
+       "py_cv_module_mmap=n/a" # no <sys/mman.h>
+       "py_cv_module__ctypes=n/a" # no libffi by platform policy
++      # New in 3.14/3.15: includes <sys/mman.h>, which this sysroot omits.
++      # configure only auto-disables it on WASI, so force it off here.
++      "py_cv_module__remote_debugging=n/a"
+ 
+       # Cross compilation cannot run CPython's sem_open and sem_getvalue
+       # probes. The kernel/musl VM regression establishes both behaviors.
+@@ -127,7 +149,7 @@ let
+     preConfigure = ''
+       export LIBREADLINE_LIBS="-lreadline -lncursesw"
+ 
+-      # musl exposes addchdir_np under _GNU_SOURCE, but CPython 3.13 does not
++      # musl exposes addchdir_np under _GNU_SOURCE, but CPython does not
+       # probe it. Enable the guarded os.POSIX_SPAWN_CHDIR support added by our
+       # patch; the sysroot header and implementation are checked by the build.
+       export NIX_CFLAGS_COMPILE="$NIX_CFLAGS_COMPILE -DHAVE_POSIX_SPAWN_FILE_ACTIONS_ADDCHDIR_NP=1"
+@@ -138,8 +160,8 @@ let
+     # A minimal smoke test at build time: the interpreter binary is wasm, so it
+     # cannot run here; just confirm it and the stdlib landed.
+     postInstall = ''
+-      test -x $out/usr/bin/python3.13
+-      test -f $out/usr/lib/python3.13/os.py
++      test -x $out/usr/bin/python3.15
++      test -f $out/usr/lib/python3.15/os.py
+ 
+       # CPython installs a snapshot of its cross-build configuration for
+       # sysconfig and extension builds. Configure necessarily discovered the
+@@ -147,10 +169,10 @@ let
+       # the guest. Translate the known build inputs to their guest commands and
+       # FHS locations, then discard bytecode compiled from the pre-translation
+       # source so Python reads the corrected module.
+-      config=$out/usr/lib/python3.13/config-3.13/Makefile
+-      sysconfig=$out/usr/lib/python3.13/_sysconfigdata__linux_.py
++      config=$out/usr/lib/python3.15/config-3.15/Makefile
++      sysconfig=$out/usr/lib/python3.15/_sysconfigdata__linux_.py
+       substituteInPlace "$config" "$sysconfig" \
+-        --replace-fail ${pkgs.python313}/bin/python3 /usr/bin/python3 \
++        --replace-fail ${buildPython}/bin/python3 /usr/bin/python3 \
+         --replace-fail ${pkgs.coreutils}/bin/ /bin/ \
+         --replace-fail ${llvm-toolchain}/bin/ "" \
+         --replace-fail ${openssl} /usr
+@@ -158,7 +180,17 @@ let
+       # the builder's sandbox layout; pin it as nixpkgs' CPython does so the
+       # output is reproducible.
+       substituteInPlace "$config" "$sysconfig" --replace-fail "$PWD" /no-such-path
+-      rm -f $out/usr/lib/python3.13/__pycache__/_sysconfigdata__linux_.*.pyc
++      rm -f $out/usr/lib/python3.15/__pycache__/_sysconfigdata__linux_.*.pyc
++
++      # 3.15 also writes the same configuration as JSON. It carries the same
++      # build-time paths; patterns may legitimately be absent there.
++      json=$out/usr/lib/python3.15/_sysconfig_vars__linux_.json
++      substituteInPlace "$json" \
++        --replace-quiet ${buildPython}/bin/python3 /usr/bin/python3 \
++        --replace-quiet ${pkgs.coreutils}/bin/ /bin/ \
++        --replace-quiet ${llvm-toolchain}/bin/ "" \
++        --replace-quiet ${openssl} /usr \
++        --replace-quiet "$PWD" /no-such-path
+ 
+       # _curses is statically linked. Its compiled terminal descriptions are
+       # supplied by the typed ncurses APK runtime dependency above.
+diff --git a/distro/python/process-posix-spawn.patch b/distro/python/process-posix-spawn.patch
+index d664c83..db06426 100644
+--- a/distro/python/process-posix-spawn.patch
++++ b/distro/python/process-posix-spawn.patch
+@@ -1,80 +1,84 @@
+-Run processes on a fork-less platform (wasm) via os.posix_spawn().
+-
+-wasm32-unknown-linux-musl has no fork(): musl omits the symbol because wasm
+-cannot implement its return-twice contract, so _posixsubprocess (fork_exec) is
+-not built (py_cv_module__posixsubprocess=n/a). Upstream subprocess falls back to
+-fork_exec for anything the posix_spawn() fast path does not cover (bare program
+-names resolved via PATH, close_fds without addclosefrom_np, ...), which cannot
+-work here. Route every child launch through os.posix_spawn() when fork_exec is
+-unavailable: tolerate a missing _posixsubprocess at import and force
+-_USE_POSIX_SPAWN on. Extend os.posix_spawn file actions with musl's addchdir_np
+-extension, pass setsid/setpgroup attributes through, and emulate closefrom by
+-enumerating /proc/self/fd in the parent and adding ordered close actions after
+-the stdio dup actions. Resolve PATH by attempting each candidate with the same
+-error precedence as os._execvpe(), including bytes executables. Options with no
+-spawn equivalent (preexec_fn, uid/gid/groups, and umask) raise
+-NotImplementedError rather than being silently ignored.
+-
+-The multiprocessing spawn context also calls _posixsubprocess directly to
+-preserve its control-pipe descriptors. Fall back to os.posix_spawn there too:
+-dup2(fd, fd) clears FD_CLOEXEC for the descriptors the child needs, and ordered
+-close actions remove everything else. Advertise only the real spawn context
+-when os.fork is absent, and let the semaphore resource tracker work without the
+-mmap-dependent _posixshmem module.
+-
+---- a/Modules/posixmodule.c
+-+++ b/Modules/posixmodule.c
+-@@ -7048,6 +7048,9 @@ enum posix_spawn_file_actions_identifier {
+-     POSIX_SPAWN_OPEN,
+-     POSIX_SPAWN_CLOSE,
+-     POSIX_SPAWN_DUP2
+-+#ifdef HAVE_POSIX_SPAWN_FILE_ACTIONS_ADDCHDIR_NP
+-+    ,POSIX_SPAWN_CHDIR
+-+#endif
+- #ifdef HAVE_POSIX_SPAWN_FILE_ACTIONS_ADDCLOSEFROM_NP
+-     ,POSIX_SPAWN_CLOSEFROM
+- #endif
+-@@ -7292,6 +7295,29 @@ parse_file_actions(PyObject *file_actions,
+-                 }
+-                 break;
+-             }
+-+#ifdef HAVE_POSIX_SPAWN_FILE_ACTIONS_ADDCHDIR_NP
+-+            case POSIX_SPAWN_CHDIR: {
+-+                PyObject *path;
+-+                if (!PyArg_ParseTuple(file_action, "OO&"
+-+                        ";A chdir file_action tuple must have 2 elements",
+-+                        &tag_obj, PyUnicode_FSConverter, &path))
+-+                {
+-+                    goto fail;
+-+                }
+-+                if (PyList_Append(temp_buffer, path)) {
+-+                    Py_DECREF(path);
+-+                    goto fail;
+-+                }
+-+                errno = posix_spawn_file_actions_addchdir_np(file_actionsp,
+-+                        PyBytes_AS_STRING(path));
+-+                Py_DECREF(path);
+-+                if (errno) {
+-+                    posix_error();
+-+                    goto fail;
+-+                }
+-+                break;
+-+            }
+-+#endif
+- #ifdef HAVE_POSIX_SPAWN_FILE_ACTIONS_ADDCLOSEFROM_NP
+-             case POSIX_SPAWN_CLOSEFROM: {
+-                 int fd;
+-@@ -17465,6 +17491,9 @@ posixmodule_exec(PyObject *m)
+-     if (PyModule_AddIntConstant(m, "POSIX_SPAWN_OPEN", POSIX_SPAWN_OPEN)) return -1;
+-     if (PyModule_AddIntConstant(m, "POSIX_SPAWN_CLOSE", POSIX_SPAWN_CLOSE)) return -1;
+-     if (PyModule_AddIntConstant(m, "POSIX_SPAWN_DUP2", POSIX_SPAWN_DUP2)) return -1;
+-+#ifdef HAVE_POSIX_SPAWN_FILE_ACTIONS_ADDCHDIR_NP
+-+    if (PyModule_AddIntConstant(m, "POSIX_SPAWN_CHDIR", POSIX_SPAWN_CHDIR)) return -1;
+-+#endif
+- #ifdef HAVE_POSIX_SPAWN_FILE_ACTIONS_ADDCLOSEFROM_NP
+-     if (PyModule_AddIntMacro(m, POSIX_SPAWN_CLOSEFROM)) return -1;
+- #endif
+-
++diff --git a/Lib/multiprocessing/context.py b/Lib/multiprocessing/context.py
++index 6a83a86..21dd08b 100644
++--- a/Lib/multiprocessing/context.py
+++++ b/Lib/multiprocessing/context.py
++@@ -338,8 +338,14 @@ def _check_available(self):
++         'spawn': SpawnContext(),
++         'forkserver': ForkServerContext(),
++     }
+++    if not hasattr(os, 'fork'):
+++        # Platforms without fork() (e.g. wasm) only have the spawn context.
+++        _concrete_contexts = {'spawn': SpawnContext()}
++ 
++     def _get_platform_default_context():
+++        if not hasattr(os, 'fork'):
+++            # forkserver needs fork(); spawn is the only usable method.
+++            return _concrete_contexts['spawn']
++         # bpo-33725: running arbitrary code after fork() is no longer reliable
++         # on macOS since macOS 10.14 (Mojave). Use spawn by default instead.
++         # gh-84559: We changed everyones default to a thread safeish one in 3.14.
++diff --git a/Lib/multiprocessing/resource_tracker.py b/Lib/multiprocessing/resource_tracker.py
++index d3328a8..0185e1a 100644
++--- a/Lib/multiprocessing/resource_tracker.py
+++++ b/Lib/multiprocessing/resource_tracker.py
++@@ -44,7 +44,10 @@ def cleanup_noop(name):
++ 
++ if os.name == 'posix':
++     import _multiprocessing
++-    import _posixshmem
+++    try:
+++        import _posixshmem
+++    except ImportError:
+++        _posixshmem = None
++ 
++     # Use sem_unlink() to clean up named semaphores.
++     #
++@@ -53,7 +56,8 @@ def cleanup_noop(name):
++     # ever opened, so no cleanup would be necessary.
++     if hasattr(_multiprocessing, 'sem_unlink'):
++         _CLEANUP_FUNCS['semaphore'] = _multiprocessing.sem_unlink
++-    _CLEANUP_FUNCS['shared_memory'] = _posixshmem.shm_unlink
+++    if _posixshmem is not None:
+++        _CLEANUP_FUNCS['shared_memory'] = _posixshmem.shm_unlink
++ 
++ 
++ class ReentrantCallError(RuntimeError):
++diff --git a/Lib/multiprocessing/util.py b/Lib/multiprocessing/util.py
++index 28d5d30..ffcbe0c 100644
++--- a/Lib/multiprocessing/util.py
+++++ b/Lib/multiprocessing/util.py
++@@ -575,8 +575,28 @@ def _flush_std_streams():
++ #
++ 
++ def spawnv_passfds(path, args, passfds):
++-    import _posixsubprocess
++     passfds = tuple(sorted(map(int, passfds)))
+++    try:
+++        import _posixsubprocess
+++    except ImportError:
+++        # No fork(): launch with posix_spawn(). POSIX_SPAWN_DUP2 with equal
+++        # descriptors clears FD_CLOEXEC.
+++        file_actions = [
+++            (os.POSIX_SPAWN_DUP2, fd, fd) for fd in passfds
+++        ]
+++        try:
+++            open_fds = sorted(map(int, os.listdir('/proc/self/fd')))
+++        except OSError as exc:
+++            raise NotImplementedError(
+++                "spawnv_passfds requires /proc/self/fd without fork()"
+++            ) from exc
+++        keep = set(passfds)
+++        file_actions.extend(
+++            (os.POSIX_SPAWN_CLOSE, fd)
+++            for fd in open_fds if fd >= 3 and fd not in keep
+++        )
+++        return os.posix_spawn(path, args, os.environ,
+++                              file_actions=file_actions)
++     errpipe_read, errpipe_write = os.pipe()
++     try:
++         return _posixsubprocess.fork_exec(
++diff --git a/Lib/subprocess.py b/Lib/subprocess.py
++index 4a956cd..7b5b8d4 100644
+ --- a/Lib/subprocess.py
+ +++ b/Lib/subprocess.py
+ @@ -76,6 +76,9 @@
+@@ -101,8 +105,8 @@ mmap-dependent _posixshmem module.
+          # used in methods that are called by __del__
+          class _del_safe:
+              waitpid = os.waitpid
+-@@ -755,6 +763,11 @@
+- _USE_VFORK = True
++@@ -929,6 +937,11 @@ def _can_use_kqueue():
++ _USE_POSIX_SPAWN = _use_posix_spawn()
+  _HAVE_POSIX_SPAWN_CLOSEFROM = hasattr(os, 'POSIX_SPAWN_CLOSEFROM')
+  
+ +if _can_fork_exec and not _HAVE_FORK_EXEC:
+@@ -113,19 +117,18 @@ mmap-dependent _posixshmem module.
+  
+  class Popen:
+      """ Execute a child program in a new process.
+-@@ -1787,5 +1800,6 @@ class Popen:
++@@ -1950,6 +1963,7 @@ def _get_handles(self, stdin, stdout, stderr):
++ 
++ 
+          def _posix_spawn(self, args, executable, env, restore_signals, close_fds,
+--                         p2cread, p2cwrite,
+ +                         pass_fds, cwd, start_new_session, process_group,
+-+                         p2cread, p2cwrite,
++                          p2cread, p2cwrite,
+                           c2pread, c2pwrite,
+                           errread, errwrite):
+-             """Execute program using os.posix_spawn()."""
+-@@ -1799,5 +1812,12 @@ class Popen:
++@@ -1964,7 +1978,14 @@ def _posix_spawn(self, args, executable, env, restore_signals, close_fds,
+                          sigset.append(signum)
+                  kwargs['setsigdef'] = sigset
+--
+-+
++ 
+ +            if start_new_session:
+ +                kwargs['setsid'] = True
+ +            if process_group != -1:
+@@ -135,7 +138,10 @@ mmap-dependent _posixshmem module.
+ +            if cwd is not None:
+ +                file_actions.append((os.POSIX_SPAWN_CHDIR, cwd))
+              for fd in (p2cwrite, c2pread, errread):
+-@@ -1811,8 +1831,27 @@ class Popen:
++                 if fd != -1:
++                     file_actions.append((os.POSIX_SPAWN_CLOSE, fd))
++@@ -1975,9 +1996,28 @@ def _posix_spawn(self, args, executable, env, restore_signals, close_fds,
++             ):
+                  if fd != -1:
+                      file_actions.append((os.POSIX_SPAWN_DUP2, fd, fd2))
+ +            file_actions.extend(
+@@ -164,7 +170,7 @@ mmap-dependent _posixshmem module.
+  
+              if file_actions:
+                  kwargs['file_actions'] = file_actions
+-@@ -1858,6 +1897,53 @@ class Popen:
++@@ -2023,6 +2063,53 @@ def _execute_child(self, args, executable, preexec_fn, close_fds,
+  
+              sys.audit("subprocess.Popen", executable, args, cwd, env)
+  
+@@ -218,112 +224,66 @@ mmap-dependent _posixshmem module.
+              if (_USE_POSIX_SPAWN
+                      and os.path.dirname(executable)
+                      and preexec_fn is None
+-@@ -1874,7 +1959,9 @@ class Popen:
++@@ -2039,6 +2126,8 @@ def _execute_child(self, args, executable, preexec_fn, close_fds,
+                      and uid is None
+                      and umask < 0):
+                  self._posix_spawn(args, executable, env, restore_signals, close_fds,
+--                                  p2cread, p2cwrite,
+ +                                  pass_fds, cwd, start_new_session,
+ +                                  process_group,
+-+                                  p2cread, p2cwrite,
++                                   p2cread, p2cwrite,
+                                    c2pread, c2pwrite,
+                                    errread, errwrite)
+-                 return
+-
+---- a/Lib/multiprocessing/util.py
+-+++ b/Lib/multiprocessing/util.py
+-@@ -516,10 +516,29 @@ def _flush_std_streams():
+- #
+- 
+- def spawnv_passfds(path, args, passfds):
+--    import _posixsubprocess
+--    import subprocess
+-     passfds = tuple(sorted(map(int, passfds)))
+-+    try:
+-+        import _posixsubprocess
+-+    except ImportError:
+-+        # POSIX_SPAWN_DUP2 with equal descriptors clears FD_CLOEXEC.
+-+        file_actions = [
+-+            (os.POSIX_SPAWN_DUP2, fd, fd) for fd in passfds
+-+        ]
+-+        try:
+-+            open_fds = sorted(map(int, os.listdir('/proc/self/fd')))
+-+        except OSError as exc:
+-+            raise NotImplementedError(
+-+                "spawnv_passfds requires /proc/self/fd without fork()"
+-+            ) from exc
+-+        keep = set(passfds)
+-+        file_actions.extend(
+-+            (os.POSIX_SPAWN_CLOSE, fd)
+-+            for fd in open_fds if fd >= 3 and fd not in keep
+-+        )
+-+        return os.posix_spawn(path, args, os.environ,
+-+                              file_actions=file_actions)
+-+    import subprocess
+-     errpipe_read, errpipe_write = os.pipe()
+-     try:
+-         return _posixsubprocess.fork_exec(
+- 
+---- a/Lib/multiprocessing/context.py
+-+++ b/Lib/multiprocessing/context.py
+-@@ -265,7 +265,7 @@ class DefaultContext(BaseContext):
+- 
+-     def get_all_start_methods(self):
+-         """Returns a list of the supported start methods, default first."""
+--        if sys.platform == 'win32':
+-+        if sys.platform == 'win32' or not hasattr(os, 'fork'):
+-             return ['spawn']
+-         else:
+-             methods = ['spawn', 'fork'] if sys.platform == 'darwin' else ['fork', 'spawn']
+-@@ -321,15 +321,19 @@ if sys.platform != 'win32':
+-             if not reduction.HAVE_SEND_HANDLE:
+-                 raise ValueError('forkserver start method not available')
+- 
+-     _concrete_contexts = {
+--        'fork': ForkContext(),
+-         'spawn': SpawnContext(),
+--        'forkserver': ForkServerContext(),
+-     }
+--    if sys.platform == 'darwin':
+-+    if hasattr(os, 'fork'):
+-+        _concrete_contexts.update({
+-+            'fork': ForkContext(),
+-+            'forkserver': ForkServerContext(),
+-+        })
+-+    if sys.platform == 'darwin' or not hasattr(os, 'fork'):
+-         # bpo-33725: running arbitrary code after fork() is no longer reliable
+--        # on macOS since macOS 10.14 (Mojave). Use spawn by default instead.
+-+        # on macOS since macOS 10.14 (Mojave). Platforms without fork must
+-+        # likewise use spawn.
+-         _default_context = DefaultContext(_concrete_contexts['spawn'])
+-     else:
+-         _default_context = DefaultContext(_concrete_contexts['fork'])
+- 
+---- a/Lib/multiprocessing/resource_tracker.py
+-+++ b/Lib/multiprocessing/resource_tracker.py
+-@@ -44,7 +44,10 @@ _CLEANUP_FUNCS = {
+- 
+- if os.name == 'posix':
+-     import _multiprocessing
+--    import _posixshmem
+-+    try:
+-+        import _posixshmem
+-+    except ImportError:
+-+        _posixshmem = None
+- 
+-     # Use sem_unlink() to clean up named semaphores.
+-     #
+-@@ -55,9 +58,10 @@ if os.name == 'posix':
+-         _CLEANUP_FUNCS.update({
+-             'semaphore': _multiprocessing.sem_unlink,
+-         })
+--    _CLEANUP_FUNCS.update({
+--        'shared_memory': _posixshmem.shm_unlink,
+--    })
+-+    if _posixshmem is not None:
+-+        _CLEANUP_FUNCS.update({
+-+            'shared_memory': _posixshmem.shm_unlink,
+-+        })
+- 
+- 
+- class ReentrantCallError(RuntimeError):
++diff --git a/Modules/posixmodule.c b/Modules/posixmodule.c
++index 7cddbe7..69a2354 100644
++--- a/Modules/posixmodule.c
+++++ b/Modules/posixmodule.c
++@@ -7647,6 +7647,9 @@ enum posix_spawn_file_actions_identifier {
++     POSIX_SPAWN_OPEN,
++     POSIX_SPAWN_CLOSE,
++     POSIX_SPAWN_DUP2
+++#ifdef HAVE_POSIX_SPAWN_FILE_ACTIONS_ADDCHDIR_NP
+++    ,POSIX_SPAWN_CHDIR
+++#endif
++ #ifdef HAVE_POSIX_SPAWN_FILE_ACTIONS_ADDCLOSEFROM_NP
++     ,POSIX_SPAWN_CLOSEFROM
++ #endif
++@@ -7891,6 +7894,29 @@ parse_file_actions(PyObject *file_actions,
++                 }
++                 break;
++             }
+++#ifdef HAVE_POSIX_SPAWN_FILE_ACTIONS_ADDCHDIR_NP
+++            case POSIX_SPAWN_CHDIR: {
+++                PyObject *path;
+++                if (!PyArg_ParseTuple(file_action, "OO&"
+++                        ";A chdir file_action tuple must have 2 elements",
+++                        &tag_obj, PyUnicode_FSConverter, &path))
+++                {
+++                    goto fail;
+++                }
+++                if (PyList_Append(temp_buffer, path)) {
+++                    Py_DECREF(path);
+++                    goto fail;
+++                }
+++                errno = posix_spawn_file_actions_addchdir_np(file_actionsp,
+++                        PyBytes_AS_STRING(path));
+++                Py_DECREF(path);
+++                if (errno) {
+++                    posix_error();
+++                    goto fail;
+++                }
+++                break;
+++            }
+++#endif
++ #ifdef HAVE_POSIX_SPAWN_FILE_ACTIONS_ADDCLOSEFROM_NP
++             case POSIX_SPAWN_CLOSEFROM: {
++                 int fd;
++@@ -18420,6 +18446,9 @@ all_ins(PyObject *m)
++     if (PyModule_AddIntConstant(m, "POSIX_SPAWN_OPEN", POSIX_SPAWN_OPEN)) return -1;
++     if (PyModule_AddIntConstant(m, "POSIX_SPAWN_CLOSE", POSIX_SPAWN_CLOSE)) return -1;
++     if (PyModule_AddIntConstant(m, "POSIX_SPAWN_DUP2", POSIX_SPAWN_DUP2)) return -1;
+++#ifdef HAVE_POSIX_SPAWN_FILE_ACTIONS_ADDCHDIR_NP
+++    if (PyModule_AddIntConstant(m, "POSIX_SPAWN_CHDIR", POSIX_SPAWN_CHDIR)) return -1;
+++#endif
++ #ifdef HAVE_POSIX_SPAWN_FILE_ACTIONS_ADDCLOSEFROM_NP
++     if (PyModule_AddIntMacro(m, POSIX_SPAWN_CLOSEFROM)) return -1;
++ #endif
+diff --git a/distro/python/python-test.sh b/distro/python/python-test.sh
+index d1b258f..95d6403 100644
+--- a/distro/python/python-test.sh
++++ b/distro/python/python-test.sh
+@@ -43,9 +43,9 @@ def log(m):
+     with open("/tmp/progress", "a") as f:
+         f.write(m + "\n")
+ 
+-expected = "3.13.14"
++expected = "3.15.2"
+ assert sys.version.startswith(expected), sys.version
+-assert sys.version_info[:3] == (3, 13, 14), sys.version_info
++assert sys.version_info[:3] == (3, 15, 2), sys.version_info
+ assert "PYTHONHOME" not in os.environ
+ assert sys.prefix == "/usr", sys.prefix
+ 

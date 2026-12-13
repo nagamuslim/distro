@@ -1,0 +1,11 @@
+#!/bin/bash
+# wasm-dep install FILE.apk...   unpack library apks (static .a, headers, .pc; prefix "/") into $DEPS so wasmcc / wasm-configure / wasm-cmake / pkg-config find them
+# wasm-dep list                  libraries installed this way
+# Libraries are distributed exactly like any other package: as an apk. lib-apks/ holds the ones this kit built; setup.sh installs them.
+set -e; : "${KIT:?source env.sh first}"
+case "$1" in
+ install) shift; for a in "$@"; do t=$(mktemp -d); "$KIT/bin/apk" extract --allow-untrusted --destination "$t" "$a" >/dev/null; cp -a "$t"/. "$DEPS"/; rm -rf "$t";   # not extracting into DEPS directly: apk refuses to overwrite, which broke every re-run
+   b=$(basename "$a"); grep -qxF "$b" "$DEPS/.installed-libs" 2>/dev/null || echo "$b" >> "$DEPS/.installed-libs"; echo "installed $b into $DEPS"; done;;
+ list) cat "$DEPS/.installed-libs" 2>/dev/null || echo "(none)";;
+ *) sed -n 2,5p "$0"; exit 2;;
+esac

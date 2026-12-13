@@ -1,0 +1,16 @@
+#!/bin/bash
+# Run an autotools ./configure for wasm32-linux-musl.  Usage (inside an out-of-tree build dir):  wasm-configure /path/to/src/configure [extra args]
+# - CC=wasmcc (plain name, no path baked in), AR/RANLIB/STRIP set; deps include/lib dirs come from wasmcc; pkg-config limited to the bundled deps/lib/pkgconfig (host libs invisible; ncurses.pc/ncursesw.pc/... included)
+# - CFLAGS default -Os (autotools would pick -g -O2), plus -ffile-prefix-map so no build path ends up in binaries
+# - -D_XOPEN_SOURCE_EXTENDED=1: cross-compiling skips nano's check for it, and without it curses.h declares the NON-wide API (opt out: WASM_NO_XOPEN_EXT=1)
+# - --disable-shared only if the configure script knows it (otherwise a harmless but noisy "unrecognized option")
+# Add your own ac_cv_* answers as extra args; cross builds cannot run test programs.
+set -e; : "${KIT:?source env.sh first}"
+cfg=$(realpath "${1:?path to configure}"); shift; src=$(dirname "$cfg"); bld=$PWD
+export CC=wasmcc AR=${AR:-llvm-ar-19} RANLIB=${RANLIB:-llvm-ranlib-19} STRIP=${STRIP:-llvm-strip-19} READELF=${READELF:-llvm-readelf-19} NM=${NM:-llvm-nm-19}
+export CFLAGS="${CFLAGS--Os}"; echo "$src=/src $bld=/build $KIT=/kit" > "$bld/.wasmcc-map"   # path remapping lives in wasmcc, NOT on the command line: programs such as jq/ffmpeg embed their build flags in the binary
+[ -z "$WASM_NO_XOPEN_EXT" ] && export CPPFLAGS="-D_XOPEN_SOURCE_EXTENDED=1 $CPPFLAGS"   # deps include/lib dirs are added by wasmcc itself
+export PKG_CONFIG_LIBDIR=$DEPS/lib/pkgconfig PKG_CONFIG_SYSROOT_DIR=$DEPS PKG_CONFIG_PATH=
+g=$(find "$src" -maxdepth 2 -name config.guess 2>/dev/null | head -1); build=; [ -n "$g" ] && build=$(sh "$g" 2>/dev/null || true); build=${build:-x86_64-pc-linux-gnu}   # must never fail silently under set -e
+extra=(); grep -q -e '--disable-shared' "$cfg" 2>/dev/null && extra+=(--disable-shared)
+exec "$cfg" --build="$build" --host=wasm32-unknown-linux-musl --prefix=/usr "${extra[@]}" "$@"

@@ -1,0 +1,29 @@
+#!/bin/bash
+# clang-19 (stock) wrapper emulating tombl's wasm32-unknown-linux-musl target.
+# Differences vs the fork that this wrapper compensates for: stock clang rejects the *-linux-musl triple and does
+# not predefine the Linux macros (the fork uses LinuxTargetInfo<WebAssembly32TargetInfo>), so they are defined here.
+SYS=${SYSROOT:-$(cd "$(dirname "$(readlink -f "$0")")/.." && pwd)/sysroot}
+RT=/usr/lib/llvm-19/lib/clang/19/lib/wasi/libclang_rt.builtins-wasm32.a
+for a in "$@"; do [ "$a" = "-Wl,--version" ] && exec /usr/lib/llvm-19/bin/wasm-ld --version; done
+for a in "$@"; do case "$a" in --version|-v|-dumpmachine|-print-search-dirs|-print-prog-name=*|-print-file-name=*|-###|--help) exec /usr/bin/clang-19 --target=wasm32 "$@";; esac; done
+BASE=(--target=wasm32 --sysroot=$SYS -nostdinc -idirafter $SYS/include -idirafter /usr/lib/llvm-19/lib/clang/19/include
+      -matomics -mbulk-memory -mllvm -wasm-enable-sjlj -fuse-ld=lld
+      -D__linux__=1 -D__linux=1 -D__gnu_linux__=1 -D__unix__=1 -D__unix=1)
+[ -n "$WASMCC_QUIET" ] && BASE+=(-Qunused-arguments -Wno-unused-command-line-argument)
+LDF=(-Wl,--import-memory -Wl,--max-memory=${WASM_MAX_MEMORY:-268435456} -Wl,--shared-memory -Wl,--export-table
+     -Wl,--table-base=3 -Wl,--export=__stack_pointer -Wl,-z,stack-size=8388608)
+# build-path remapping from the environment: WASMCC_MAP="/abs/src=/src /abs/build=/build" (set by wasm-port). Keeps paths out of binaries WITHOUT putting them
+# on the command line, which programs like ffmpeg copy into their binary (the "configuration:" string).
+if [ -z "$WASMCC_MAP" ]; then   # fall back to the map wasm-configure wrote into the build dir (searched upwards from the cwd, so make's subdirs work)
+  _d=$PWD; for _i in 1 2 3 4 5 6 7 8; do [ -f "$_d/.wasmcc-map" ] && { WASMCC_MAP=$(cat "$_d/.wasmcc-map"); break; }; [ "$_d" = / ] && break; _d=$(dirname "$_d"); done
+fi
+for _m in $WASMCC_MAP; do BASE+=(-ffile-prefix-map="$_m"); done
+# bundled deps (zlib, ncurses, openssl, ...): found without per-package -I/-L (opt out: WASMCC_NO_DEPS=1)
+D=${DEPS:-$SYS/../deps}
+if [ -z "$WASMCC_NO_DEPS" ] && [ -d "$D/include" ]; then BASE+=(-idirafter "$D/include" -idirafter "$D/include/ncursesw"); LDF+=(-L"$D/lib"); fi
+compile=0; partial=0
+for a in "$@"; do case "$a" in -c|-S|-E|-M|-MM) compile=1;; -r) partial=1;; esac; done
+args=(); for a in "$@"; do case "$a" in -static|-static-libgcc|-Wl,--start-group|-Wl,--end-group|-Wl,--import-memory|-Wl,--shared-memory|-Wl,--export-table|-Wl,--table-base=*|-Wl,--max-memory=*|-Wl,-z,stack-size=*|-Wl,--as-needed|-Wl,-rpath,*|-Wl,--version-script=*|-Wl,-O1|-Wl,--fatal-warnings|-Wl,-z,*|-Wl,--no-undefined|-Wl,--warn-common|-pthread) ;; *) args+=("$a");; esac; done
+if [ $compile = 1 ]; then exec /usr/bin/clang-19 "${BASE[@]}" "${args[@]}"
+elif [ $partial = 1 ]; then exec /usr/bin/clang-19 "${BASE[@]}" -nostdlib "${args[@]}"
+else exec /usr/bin/clang-19 "${BASE[@]}" -nostdlib "${LDF[@]}" "$SYS/lib/crt1.o" "${args[@]}" "$SYS/lib/libc.a" "$RT"; fi

@@ -1,0 +1,53 @@
+#!/bin/bash
+# wasm-port RECIPE_DIR --web SDNETWEB [--work DIR] [--from STEP | --only STEP] [--jobs N]
+# One command from upstream git tag to a tested apk:   fetch -> prepare -> configure -> build -> install -> pack -> test
+# RECIPE_DIR/recipe.sh (bash) sets:  NAME VERSION [REL=r0] GIT_URL GIT_TAG [DEPENDS] [DESCRIPTION] [LICENSE]
+#   or SRC_URL + SRC_SHA256 (a verified tarball, e.g. an Ubuntu orig.tar from archive.ubuntu.com/pool; SRC_EXTRA=("url|sha256|subdir" ...))
+#   INSTALL_DEP=1 for libraries: after packing, the apk is unpacked into $DEPS so later recipes can link against it
+#   CONFIGURE_ARGS=(...)  optional hooks: prepare() configure() build() install() post_install()
+#   TEST_DATA=(file=/guest/path ...) files made by an optional test_prepare() hook (cwd $WORK/testdata) and shipped into the guest
+#   TEST_CMDS=('prog --version' ...)   TEST_SCENARIO=file.scn (TUI steps, see wasm-test)   TEST_APKS=(extra apks to install)
+# Hook environment: SRC BUILD STAGE OUT KIT DEPS JOBS RECIPE_DIR WORK.  Helpers: fetch_gnulib HASH DIR, flatten_usr
+# Long jobs: run it as  setsid nohup wasm-port ... > log 2>&1 &  and poll the log (a tool call is limited to ~300 s).
+set -e; : "${KIT:?source env.sh first}"
+recipe= web= work= from= only= jobs=$(nproc)
+while [ $# -gt 0 ]; do case $1 in --web) web=$2; shift 2;; --work) work=$2; shift 2;; --from) from=$2; shift 2;; --only) only=$2; shift 2;; --jobs) jobs=$2; shift 2;; -h|--help) sed -n 2,10p "$0"; exit 0;; *) recipe=$1; shift;; esac; done
+[ -f "$recipe/recipe.sh" ] || { sed -n 2,4p "$0"; exit 2; }
+RECIPE_DIR=$(cd "$recipe" && pwd); REL=r0; DEPENDS=; DESCRIPTION=; LICENSE=unknown; CONFIGURE_ARGS=(); TEST_CMDS=(); TEST_SCENARIO=; TEST_APKS=(); TEST_DATA=(); SRC_URL=; SRC_SHA256=; SRC_EXTRA=(); GIT_URL=; GIT_TAG=; INSTALL_DEP=
+. "$RECIPE_DIR/recipe.sh"; : "${NAME:?}" "${VERSION:?}"; [ -n "$SRC_URL" ] && : "${SRC_SHA256:?SRC_URL needs SRC_SHA256}" || : "${GIT_URL:?GIT_URL+GIT_TAG or SRC_URL+SRC_SHA256}" "${GIT_TAG:?}"
+WORK=${work:-$HOME/port-work/$NAME}; SRC=$WORK/src; BUILD=$WORK/build; STAGE=$WORK/stage; OUT=$WORK/out; JOBS=$jobs; mkdir -p "$WORK/log"
+export SRC BUILD STAGE OUT JOBS RECIPE_DIR WORK WASM_FORBID="$WORK" WASMCC_MAP="$SRC=/src $BUILD=/build $KIT=/kit"
+fetch_gnulib(){ # fetch_gnulib HASH DIR : the exact pinned gnulib commit from the GitHub mirror (savannah and git:// are not reachable from the sandbox)
+  [ -d "$2/.git" ] && [ "$(git -C "$2" rev-parse HEAD 2>/dev/null)" = "$1" ] && return 0; rm -rf "$2"; mkdir -p "$2"; git -C "$2" init -q; git -C "$2" remote add origin https://github.com/coreutils/gnulib.git
+  git -C "$2" fetch -q --depth 1 origin "$1" && git -C "$2" checkout -q FETCH_HEAD; [ "$(git -C "$2" rev-parse HEAD)" = "$1" ] || { echo "gnulib $1 not obtained"; return 1; }; }
+fetch_tarball(){ # fetch_tarball URL SHA256 DIR : download, verify the hash (hard failure on mismatch), unpack with the top directory stripped
+  local f="$WORK/dl/$(basename "$1")"; mkdir -p "$WORK/dl"; [ -f "$f" ] || curl -fsSL -o "$f" "$1"
+  [ "$(sha256sum "$f" | cut -d' ' -f1)" = "$2" ] || { echo "SHA256 MISMATCH for $1 (got $(sha256sum "$f" | cut -d' ' -f1))"; rm -f "$f"; return 1; }
+  rm -rf "$3"; mkdir -p "$3"; tar -xf "$f" -C "$3" --strip-components=1; echo "source: $1 sha256 $2 (verified)"; }
+flatten_usr(){ # CMake with prefix "/" (GNUInstallDirs) installs below usr/: flatten to the lowland layout (prefix /), fix .pc files, drop files that embed build paths
+  cd "$STAGE"; if [ -d usr ]; then cp -a usr/. .; rm -rf usr; fi
+  for f in lib/pkgconfig/*.pc; do [ -f "$f" ] && sed -i 's#/\+usr\b#/#g; s#//\+#/#g' "$f"; done; rm -rf lib/cmake share/doc share/man lib/*.la; }
+d_fetch(){ [ -n "$SRC_URL" ] && { fetch_tarball "$SRC_URL" "$SRC_SHA256" "$SRC"; for e in "${SRC_EXTRA[@]}"; do fetch_tarball "${e%%|*}" "$(echo "$e" | cut -d'|' -f2)" "$SRC/$(echo "$e" | cut -d'|' -f3)"; done; return 0; }; [ -d "$SRC/.git" ] || git clone -q --depth 1 --branch "$GIT_TAG" "$GIT_URL" "$SRC"; git -C "$SRC" log -1 --format="source: $GIT_URL $GIT_TAG commit %H (%ci)" | tee "$WORK/source.txt"; }
+d_prepare(){ :; }
+d_configure(){ mkdir -p "$BUILD"; cd "$BUILD"; wasm-configure "$SRC/configure" "${CONFIGURE_ARGS[@]}"; }
+d_build(){ cd "$BUILD"; make -j"$JOBS"; }
+d_install(){ cd "$BUILD"; rm -rf "$STAGE"; make install DESTDIR="$STAGE"; }
+d_post_install(){ :; }
+d_pack(){ rm -rf "$OUT"; wasm-pack --name "$NAME" --version "$VERSION-$REL" ${DEPENDS:+--depends "$DEPENDS"} --description "${DESCRIPTION:-$NAME}" --license "$LICENSE" "$STAGE" "$OUT"; }
+d_depinstall(){ [ -n "$INSTALL_DEP" ] || return 0; wasm-dep install "$OUT"/*.apk; }   # INSTALL_DEP=1 (libraries): make it visible to the recipes that depend on it
+d_test(){ declare -F test_prepare >/dev/null && { mkdir -p "$WORK/testdata"; (cd "$WORK/testdata" && test_prepare); }
+  [ -n "$web" ] || { echo "no --web given: skipping the guest test (the apk is NOT verified)"; return 0; }
+  args=(--web "$web" --apk "$OUT/$NAME-$VERSION-$REL.apk"); for a in "${TEST_APKS[@]}"; do args+=(--apk "$a"); done
+  for dd in "${TEST_DATA[@]}"; do args+=(--data "$WORK/testdata/${dd%%=*}=${dd#*=}"); done
+  for c in "${TEST_CMDS[@]}"; do args+=(--cmd "$c"); done; [ -n "$TEST_SCENARIO" ] && args+=(--scenario "$RECIPE_DIR/$TEST_SCENARIO"); wasm-test "${args[@]}" --screenshot "$WORK/test-screen.png" --timeout "${TEST_TIMEOUT:-120}"; }
+steps=(fetch prepare configure build install post_install pack depinstall test); run=0; [ -z "$from" ] && [ -z "$only" ] && run=1
+for st in "${steps[@]}"; do
+  [ "$st" = "$from" ] && run=1; [ -n "$only" ] && { [ "$st" = "$only" ] && run=1 || run=0; }; [ $run = 1 ] || continue
+  fn=$st; declare -F "$st" >/dev/null && fn=$st || fn=d_$st
+  echo "== [$NAME] $st"; t0=$(date +%s)
+  set +e; ( set -e; cd "$WORK"; $fn ) > "$WORK/log/$st.log" 2>&1; rc=$?; set -e   # NOT "( set -e; ..) && ... || ..": bash disables errexit inside a tested subshell
+  [ $rc = 0 ] || { echo "!! step '$st' failed (rc=$rc), last lines of $WORK/log/$st.log:"; tail -n 30 "$WORK/log/$st.log"; exit $rc; }
+  if [ $st = fetch ] || [ $st = pack ] || [ $st = test ]; then cat "$WORK/log/$st.log"; else tail -n 3 "$WORK/log/$st.log"; fi
+  echo "   ($st: $(( $(date +%s) - t0 ))s)"
+done
+echo "== [$NAME] done: $(ls "$OUT"/*.apk 2>/dev/null)"

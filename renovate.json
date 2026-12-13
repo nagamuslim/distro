@@ -1,0 +1,15 @@
+{
+  "$schema": "https://docs.renovatebot.com/renovate-schema.json",
+  "extends": ["config:recommended"],
+  "customManagers": [
+    {
+      "customType": "regex",
+      "description": "Recipes that build from a GitHub tag (tarball recipes with SRC_SHA256 are not covered)",
+      "managerFilePatterns": ["/^recipes/[^/]+/recipe\\.sh$/"],
+      "matchStrings": ["VERSION=(?<currentValue>[0-9.]+);[^\\n]*GIT_URL=https://github\\.com/(?<depName>[^;\\s]+?)\\.git; GIT_TAG="],
+      "datasourceTemplate": "github-tags",
+      "extractVersionTemplate": "^(?:jq-|v|n)?(?<version>[0-9]+(\\.[0-9]+)+)$",
+      "versioningTemplate": "loose"
+    }
+  ]
+}

@@ -1,0 +1,21 @@
+#!/bin/bash
+# Build an apk v3 from a staged root (what "make install DESTDIR=root" produced), like the official pipeline:
+#   fakeroot chown 0:0 ; apk mkpkg --compression deflate:9 --files root --info ...
+# Before packing, on a COPY of the root: wasm debug info is stripped (NOSTRIP=1 / --keep-debug to keep), every wasm executable is checked
+# (wasmcheck.py: imported+shared memory), and ALL files - binaries included - are scanned for build-path leaks (this build dir, $KIT, $HOME/, $WASM_FORBID, --forbid).
+# Usage: wasm-pack --name N --version V-r0 [--depends "a b"] [--description D] [--license L] [--forbid STRING]... [--keep-debug] ROOT OUTDIR
+set -e; : "${KIT:?source env.sh first}"
+name= ver= dep= desc= lic=unknown strip=1 forbid=("$KIT" "$PWD"); [ "$HOME" != / ] && [ "$HOME" != /root ] && forbid+=("$HOME/"); IFS=: read -ra _wf <<< "${WASM_FORBID:-}"; forbid+=("${_wf[@]}")   # build-specific paths only: a generic "/tmp/" or "/home/" also matches legitimate runtime strings (nano uses /tmp/ as its temp dir)
+while [ $# -gt 2 ]; do case $1 in --name) name=$2; shift 2;; --version) ver=$2; shift 2;; --depends) dep=$2; shift 2;; --description) desc=$2; shift 2;; --license) lic=$2; shift 2;; --forbid) forbid+=("$2"); shift 2;; --keep-debug) strip=; shift;; *) echo "bad arg $1"; exit 2;; esac; done
+[ -n "$NOSTRIP" ] && strip=
+root=$1 out=$2; forbid+=("$(realpath "$root")"); [ -n "$name" ] && [ -n "$ver" ] && [ -d "$root" ] || { sed -n 2,7p "$0"; exit 2; }
+mkdir -p "$out"; out=$(cd "$out" && pwd); w=$(mktemp -d); trap 'rm -rf "$w"' EXIT; cp -a "$root" "$w/root"; chmod -R u+w "$w/root"
+iswasm(){ [ "$(od -An -tx1 -N4 "$1" 2>/dev/null | tr -d ' \n')" = 0061736d ]; }
+nw=0; while IFS= read -r -d '' f; do if iswasm "$f"; then nw=$((nw+1)); [ -n "$strip" ] && llvm-strip-19 --strip-debug "$f"; fi; done < <(find "$w/root" -type f -print0)
+echo "wasm files: $nw $([ -n "$strip" ] && echo '(debug info stripped)')"
+find "$w/root" -type f -print0 | xargs -0 python3 "$KIT/tools/wasmcheck.py" | sed "s#$w/root/##" || { echo "refusing to pack: wasm check failed (FORCE=1 to override)"; [ -n "$FORCE" ] || exit 1; }
+bad=0; for p in "${forbid[@]}"; do [ -n "$p" ] || continue; hits=$(grep -rlaF -e "$p" "$w/root" 2>/dev/null | sed "s#$w/root/##" | head -5); [ -n "$hits" ] && { echo "LEAK: '$p' found in:"; echo "$hits" | sed 's/^/   /'; bad=1; }; done
+[ $bad = 0 ] || { echo "refusing to pack (fix paths / CFLAGS -ffile-prefix-map, or FORCE=1)"; [ -n "$FORCE" ] || exit 1; }
+info=(--info "name:$name" --info "version:$ver" --info arch:wasm32 --info "description:${desc:-$name}" --info "license:$lic" --info "origin:$name"); [ -n "$dep" ] && info+=(--info "depends:$dep")
+( cd "$w" && fakeroot -- sh -c 'chown -R 0:0 root; exec "$@"' -- "$KIT/bin/apk" mkpkg --compression deflate:9 --files root "${info[@]}" --output "$out/$name-$ver.apk" )
+"$KIT/bin/apk" adbdump "$out/$name-$ver.apk" | sed -n 3,13p; sha256sum "$out/$name-$ver.apk"

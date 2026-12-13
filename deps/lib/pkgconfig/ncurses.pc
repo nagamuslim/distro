@@ -1,0 +1,11 @@
+prefix=/
+exec_prefix=${prefix}
+libdir=${exec_prefix}/lib
+includedir=${prefix}/include
+
+Name: ncurses
+Description: ncurses wide-character library (also provides the narrow API; terminfo is built in, there is no libtinfo)
+Version: 6.6
+Requires: 
+Libs: -L${libdir} -lncursesw
+Cflags: -I${includedir}/ncursesw -I${includedir}

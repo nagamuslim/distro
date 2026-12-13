@@ -1,0 +1,13 @@
+# htop TUI test: it must start, read /proc, draw the process table, react to keys and quit cleanly
+send htop\r
+expect PID .*USER
+expect CPU|Mem
+dump
+key down
+key down
+send F
+expect Follow|PID
+key esc
+send q
+expect \$\s*$|# $
+sh echo htop-exited-cleanly => htop-exited-cleanly
