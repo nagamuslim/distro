@@ -1,0 +1,5 @@
+deps/
+sysroot/
+lib/
+bin/apk
+*.apk

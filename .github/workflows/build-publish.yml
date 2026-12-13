@@ -1,0 +1,87 @@
+name: Build and publish apk repository
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ["recipes/**", "patches/**", "bin/**", "scripts/ci.py", "rebuild-sysroot.sh"]
+  pull_request:
+    paths: ["recipes/**", "patches/**", "bin/**", "scripts/ci.py", "rebuild-sysroot.sh"]
+
+permissions:
+  contents: write
+
+concurrency:
+  group: apk-repo-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    env:
+      GH_TOKEN: ${{ github.token }}
+      REPO: ${{ github.repository }}
+      MODE: ${{ github.event_name == 'pull_request' && 'check' || 'publish' }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Host tools
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq --no-install-recommends clang-19 lld-19 llvm-19 libclang-rt-19-dev-wasm32 \
+            fakeroot meson ninja-build libssl-dev zlib1g-dev libzstd-dev pkg-config autoconf automake libtool \
+            gettext autopoint texinfo m4 rsync flex bison bc cpio xxd file
+
+      - id: cache
+        uses: actions/cache@v4
+        with:
+          path: ~/toolchain
+          key: toolchain-v1-${{ hashFiles('rebuild-sysroot.sh', 'patches/**') }}
+
+      - name: Build apk-tools and the sysroot from source
+        if: steps.cache.outputs.cache-hit != 'true'
+        run: |
+          git clone -q --depth 1 --branch v3.0.5 https://github.com/alpinelinux/apk-tools "$RUNNER_TEMP/apk-tools"
+          cd "$RUNNER_TEMP/apk-tools"
+          test "$(git rev-parse HEAD)" = b5a31c0d865342ad80be10d68f1bb3d3ad9b0866
+          meson setup build -Dlua=disabled -Dpython=disabled -Ddocs=disabled -Dhelp=disabled -Dtests=disabled
+          ninja -C build
+          mkdir -p ~/toolchain/bin ~/toolchain/lib
+          cp build/src/apk ~/toolchain/bin/
+          cp -a build/src/libapk.so* ~/toolchain/lib/
+          sudo env W="$RUNNER_TEMP/sr" bash "$GITHUB_WORKSPACE/rebuild-sysroot.sh"
+          sudo cp -a "$RUNNER_TEMP/sr/sysroot" ~/toolchain/
+          sudo chown -R "$USER" ~/toolchain
+
+      - name: Put the toolchain into the kit
+        run: |
+          mkdir -p bin lib sysroot deps
+          cp ~/toolchain/bin/apk bin/
+          cp -a ~/toolchain/lib/. lib/
+          cp -a ~/toolchain/sysroot/. sysroot/
+
+      - name: Load the signing key
+        if: env.MODE == 'publish'
+        env:
+          APK_SIGN_KEY: ${{ secrets.APK_SIGN_KEY }}
+        run: |
+          test -n "$APK_SIGN_KEY" || { echo "secret APK_SIGN_KEY is not set"; exit 1; }
+          umask 077
+          printf '%s\n' "$APK_SIGN_KEY" > "$RUNNER_TEMP/sign.rsa"
+          openssl rsa -in "$RUNNER_TEMP/sign.rsa" -pubout | diff - keys/nagamuslim.rsa.pub
+          echo "SIGNKEY=$RUNNER_TEMP/sign.rsa" >> "$GITHUB_ENV"
+
+      - name: Build and publish
+        run: python3 scripts/ci.py
+
+      - name: Commit tracking files
+        if: always() && env.MODE == 'publish' && github.ref == 'refs/heads/main'
+        run: |
+          test -d repo || exit 0
+          git add repo
+          git diff --cached --quiet && exit 0
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -m "apk repo: update tracking"
+          git pull --rebase
+          git push
