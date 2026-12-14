@@ -34,7 +34,7 @@ jobs:
             gettext autopoint texinfo m4 rsync flex bison bc cpio xxd file
 
       - id: cache
-        uses: actions/cache@v4
+        uses: actions/cache@v6
         with:
           path: ~/toolchain
           key: toolchain-v1-${{ hashFiles('rebuild-sysroot.sh', 'patches/**') }}
