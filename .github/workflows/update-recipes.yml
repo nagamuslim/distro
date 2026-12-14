@@ -9,7 +9,7 @@ jobs:
   update:
     runs-on: ubuntu-24.04
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           # A PR opened with the default GITHUB_TOKEN does NOT start the build-publish "check" run. Use a fine-grained PAT (contents + pull requests) stored as UPDATE_PAT.
           token: ${{ secrets.UPDATE_PAT }}
