@@ -88,3 +88,22 @@ jobs:
           git commit -m "apk repo: update tracking"
           git pull --rebase
           git push
+
+      - name: Sync overlay to nagamuslim/web
+        if: always() && env.MODE == 'publish' && github.ref == 'refs/heads/main'
+        env:
+          GH_TOKEN: ${{ secrets.UPDATE_PAT }}
+        run: |
+          test -f overlay/extra-repo-nagamuslim.cpio || exit 0
+          test -n "$GH_TOKEN" || { echo "UPDATE_PAT is not set; skipping web sync"; exit 0; }
+          gh auth setup-git
+          rm -rf "$RUNNER_TEMP/web"
+          git clone -q --depth 1 https://github.com/nagamuslim/web.git "$RUNNER_TEMP/web"
+          cmp -s overlay/extra-repo-nagamuslim.cpio "$RUNNER_TEMP/web/extra-repo-nagamuslim.cpio" && { echo "web overlay already up to date"; exit 0; }
+          cp overlay/extra-repo-nagamuslim.cpio "$RUNNER_TEMP/web/extra-repo-nagamuslim.cpio"
+          cd "$RUNNER_TEMP/web"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add extra-repo-nagamuslim.cpio
+          git commit -m "Sync extra-repo-nagamuslim.cpio from nagamuslim/distro"
+          git push
