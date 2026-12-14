@@ -5,7 +5,7 @@
 Only edits recipes; it never builds. CI (MODE=check on the PR) builds and tests. Version strings with '+' other than '+dfsg' are NOT guessed: review those by hand."""
 import hashlib, lzma, pathlib, re, sys, urllib.request
 APPLY = '--apply' in sys.argv
-REC = sorted(pathlib.Path(__file__).resolve().parent.parent.glob('recipes/*/recipe.sh'))
+REC = sorted(pathlib.Path(__file__).resolve().parent.parent.glob('recipes/*/recipe.sh*'))
 get = lambda u: urllib.request.urlopen(u, timeout=120).read()
 idx = {}
 for comp in ('main', 'universe'):
@@ -20,11 +20,12 @@ for r in REC:
     orig = re.findall(r'^ ([0-9a-f]{128}) (\d+) (\S+\.orig\.tar\.\w+)$', blk, re.M)
     if not orig: print(f'{r.parent.name}: no orig tarball listed'); continue
     h512, size, new = orig[0]
-    if new == cur: print(f'{r.parent.name}: up to date ({cur})'); continue
+    if new == cur: print(f'{r.parent.name}{" [DISABLED]" if r.name.endswith(".off") else ""}: up to date ({cur})'); continue
     ver = re.fullmatch(re.escape(src.split('1.6')[0] if src.startswith('libpng') else src) + r'_?(.+)\.orig\.tar\.\w+', new) or re.search(r'_([^_]+)\.orig\.', new)
     ver = re.sub(r'\+dfsg$', '', ver[1])
-    print(f'{r.parent.name}: {cur} -> {new}  (VERSION {ver}, {int(size)>>20} MiB)')
-    if not APPLY: continue
+    off = r.name.endswith('.off')
+    print(f'{r.parent.name}{" [DISABLED recipe.sh.off]" if off else ""}: {cur} -> {new}  (VERSION {ver}, {int(size)>>20} MiB)')
+    if not APPLY or off: continue   # disabled recipes are reported, never rewritten
     if '+' in ver: print('   not applied: complex version, edit by hand'); continue
     data = get(url.rsplit('/', 1)[0] + '/' + new)
     assert hashlib.sha512(data).hexdigest() == h512, 'sha512 mismatch against the signed index'
