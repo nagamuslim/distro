@@ -1,7 +1,9 @@
 #!/usr/bin/env python3
 """Build changed recipes and publish them to sharded GitHub releases (apk-wasm32-1, -2, ...).
 env: REPO=owner/name  SIGNKEY=private key file (publish only)  MODE=publish|check  SHARD_CAP=995"""
-import glob, hashlib, json, os, pathlib, re, shutil, subprocess, sys, tempfile
+import glob, hashlib, json, os, pathlib, re, shutil, subprocess, sys, tempfile, time
+
+T0 = time.monotonic()
 
 KIT = pathlib.Path(__file__).resolve().parent.parent
 REPO, MODE = os.environ['REPO'], os.environ.get('MODE', 'publish')
@@ -85,6 +87,7 @@ dirs.sort(key=lambda d: (info[d][3] != '1', d.name))
 tools = [KIT / 'patches', KIT / 'rebuild-sysroot.sh'] + [KIT / 'bin' / t for t in ('wasmcc', 'wasm-pack', 'wasm-port', 'wasm-configure', 'wasm-cmake')]
 chain, failed, done = digest(tools), [], {}
 for d in dirs:
+    if time.monotonic() - T0 > 4 * 3600: break   # publish what's done; next run continues
     name, version, rel, is_lib = info[d]
     h = digest([d], chain)
     old = state['recipes'].get(d.name, {})
