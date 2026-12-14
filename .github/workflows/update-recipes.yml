@@ -23,4 +23,4 @@ jobs:
           b="update-recipes-$(date +%Y%m%d)"
           git config user.name "recipe-updater"; git config user.email "recipe-updater@users.noreply.github.com"
           git checkout -b "$b"; git commit -qam "recipes: update from Ubuntu devel"; git push -q origin "$b"
-          gh pr create --title "recipes: update from Ubuntu devel" --body-file "$RUNNER_TEMP/update.txt" --base main --head "$b"
+          gh pr create --repo "$GITHUB_REPOSITORY" --title "recipes: update from Ubuntu devel" --body-file "$RUNNER_TEMP/update.txt" --base main --head "$b"
