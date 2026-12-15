@@ -8,3 +8,4 @@ post_install() { cd "$STAGE" && rm -rf share lib/*.la bin/libpng*-config; }
 test_prepare() { mkdir -p png; cp "$BUILD/pngtest" png/pngtest; cp "$SRC/pngtest.png" png/pngtest.png; }
 TEST_DATA=(png/pngtest=/tmp/png/pngtest png/pngtest.png=/tmp/png/pngtest.png)
 TEST_CMDS=('cd /tmp/png && ./pngtest pngtest.png > /tmp/o.txt 2>&1; R=$?; grep -i -E "passes|pass |fail" /tmp/o.txt | head -2; cmp -s pngout.png pngtest.png && S=identical || S=different; echo "pngtest rc=$R, re-written file is $S to the input"; [ $R = 0 ] && [ $S = identical ] && echo libpng-pngtest-ok')
+BUILD_DEPS=""  # kit libraries (recipe dir names) this build links against; CI rebuilds it only when one of them changes. "" = none

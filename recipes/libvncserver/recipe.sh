@@ -72,3 +72,4 @@ TEST_CMDS=(
  'ok=1; for e in raw hextile zlib zrle; do /tmp/vnc/client 5901 $e || ok=0; done; [ $ok = 1 ] && echo vnc-4-encodings-ok'
  'sleep 2; cat /tmp/srv.log; grep -q "served 4 clients" /tmp/srv.log && echo vnc-server-served-4-ok'
 )
+BUILD_DEPS="libjpeg-turbo libpng"  # conservative: its cmake uses libjpeg/libpng when found in deps/ (WITH_JPEG/WITH_PNG default on); zlib/openssl are seed libs

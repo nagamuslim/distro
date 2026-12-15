@@ -19,3 +19,4 @@ TEST_CMDS=(
  # exit statuses per the jq manual (measured in the guest): 5 = input/runtime error, 2 = usage error, 1 = -e with null/false
  'echo "{bad json" | jq . 2>/dev/null; R=$?; jq --badflag . </dev/null 2>/dev/null; U=$?; echo null | jq -e . >/dev/null; E=$?; echo "parse=$R usage=$U exit-status=$E"; [ $R = 5 ] && [ $U = 2 ] && [ $E = 1 ] && echo exit-codes-ok'
 )
+BUILD_DEPS=""  # kit libraries (recipe dir names) this build links against; CI rebuilds it only when one of them changes. "" = none

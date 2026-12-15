@@ -16,3 +16,4 @@ TEST_CMDS=(
  '/tmp/opus/test_opus_decode >/tmp/o.txt 2>&1 && grep -q "opus_pcm_soft_clip... OK" /tmp/o.txt && echo opus-decode-ok'
  '/tmp/opus/test_opus_encode >/tmp/o.txt 2>&1 && grep -q "All framesize pairs switching encode, [0-9]* frames OK" /tmp/o.txt && echo opus-encode-ok'
 )
+BUILD_DEPS=""  # kit libraries (recipe dir names) this build links against; CI rebuilds it only when one of them changes. "" = none

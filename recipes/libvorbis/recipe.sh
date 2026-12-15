@@ -5,3 +5,4 @@ LICENSE="BSD-3-Clause"; DESCRIPTION="Vorbis audio codec libraries: vorbis, vorbi
 CONFIGURE_ARGS=(--prefix=/ --enable-static --disable-shared --disable-docs --disable-examples --disable-oggtest)
 post_install() { cd "$STAGE" && rm -rf share/doc share/man lib/*.la; }
 TEST_CMDS=('echo "no standalone test suite upstream; verified through the ffmpeg libvorbis round trip" ')
+BUILD_DEPS="libogg"  # needs libogg

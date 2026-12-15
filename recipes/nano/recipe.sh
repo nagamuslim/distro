@@ -8,3 +8,4 @@ prepare() {   # a git tree has no ./configure: autogen.sh clones gnulib from git
 }
 TEST_CMDS=('nano --version')
 TEST_SCENARIO=nano.scn
+BUILD_DEPS=""  # kit libraries (recipe dir names) this build links against; CI rebuilds it only when one of them changes. "" = none

@@ -38,3 +38,4 @@ TEST_CMDS=(
  # --threads is accepted but ignored (built without thread support); this used to hang when threads were enabled
  'cd /tmp && x264 --quiet --preset medium --crf 24 --bframes 3 --ref 3 --keyint 12 --threads 4 -o b.264 in/test.y4m 2>/tmp/w.txt; R=$?; x264 --quiet --preset veryslow --crf 24 -o s.264 in/test.y4m && echo "rc=$R medium=$(wc -c < b.264) bytes, veryslow=$(wc -c < s.264) bytes; $(head -1 /tmp/w.txt)" && [ "$R" = 0 ] && [ -s b.264 ] && [ -s s.264 ] && echo x264-presets-ok'
 )
+BUILD_DEPS=""  # kit libraries (recipe dir names) this build links against; CI rebuilds it only when one of them changes. "" = none

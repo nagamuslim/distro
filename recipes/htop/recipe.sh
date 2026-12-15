@@ -8,3 +8,4 @@ prepare() {   # wasm has no fork(): htop's lsof/strace/OpenRC helpers use posix_
 }
 TEST_CMDS=('htop --version')
 TEST_SCENARIO=htop.scn
+BUILD_DEPS=""  # kit libraries (recipe dir names) this build links against; CI rebuilds it only when one of them changes. "" = none

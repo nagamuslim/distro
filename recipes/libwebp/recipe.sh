@@ -9,3 +9,4 @@ TEST_DATA=(image.png=/tmp/in/image.png image.jpg=/tmp/in/image.jpg)
 TEST_CMDS=(
  'cd /tmp && cwebp -lossless -print_psnr in/image.png -o l.webp 2>&1 | grep -E "PSNR|Output" | head -3; dwebp l.webp -pam -o l.pam && cwebp -q 80 in/image.jpg -o q.webp 2>&1 | tail -1; dwebp q.webp -ppm -o q.ppm && echo "lossless=$(wc -c < l.webp) lossy=$(wc -c < q.webp) bytes, decoded $(head -c 2 q.ppm)" && [ -s l.webp ] && [ "$(head -c 2 q.ppm)" = P6 ] && echo libwebp-ok'
 )
+BUILD_DEPS="libpng libjpeg-turbo"  # cwebp/dwebp read png+jpeg

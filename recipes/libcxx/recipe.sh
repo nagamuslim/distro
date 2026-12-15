@@ -26,3 +26,4 @@ post_install() { flatten_usr; cd "$STAGE"; rm -rf share/libc++ lib/libc++.module
 test_prepare() { for t in t1 t2; do wasmc++ -Os "$RECIPE_DIR/$t.cpp" -o $t; done; }   # compiled against the freshly installed deps/ copy (depinstall runs before test)
 TEST_DATA=(t1=/root/t1 t2=/root/t2)
 TEST_CMDS=('chmod +x /root/t1 /root/t2; /root/t1 > /tmp/o1; echo T1_EXIT=$?; cat /tmp/o1; /root/t2 > /tmp/o2; echo T2_EXIT=$?; cat /tmp/o2; grep -q "caught: boom 7" /tmp/o1 && grep -q "thread 5" /tmp/o1 && grep -q libcxx-test2-ok /tmp/o2 && echo libcxx-ok')
+BUILD_DEPS=""  # kit libraries (recipe dir names) this build links against; CI rebuilds it only when one of them changes. "" = none

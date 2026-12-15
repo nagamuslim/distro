@@ -9,3 +9,4 @@ TEST_DATA=(image.jpg=/tmp/in/image.jpg)
 TEST_CMDS=(
  'cd /tmp && djpeg -version 2>&1 | head -1; djpeg -ppm -outfile a.ppm in/image.jpg && cjpeg -quality 95 -outfile b.jpg a.ppm && djpeg -ppm -outfile b.ppm b.jpg && jpegtran -copy none -outfile c.jpg b.jpg && djpeg -ppm -outfile c.ppm c.jpg && echo "a=$(wc -c < a.ppm) b=$(wc -c < b.ppm) bytes; jpegtran round trip identical: $(cmp -s b.ppm c.ppm && echo yes || echo NO)" && cmp -s b.ppm c.ppm && [ "$(head -c 2 a.ppm)" = P6 ] && echo libjpeg-turbo-ok'
 )
+BUILD_DEPS=""  # kit libraries (recipe dir names) this build links against; CI rebuilds it only when one of them changes. "" = none

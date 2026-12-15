@@ -22,3 +22,4 @@ configure() {
 }
 post_install() { cd "$STAGE" && rm -rf share/man share/licenses share/bash-completion share/zsh share/fish 2>/dev/null; find . -empty -type d -delete; }
 TEST_CMDS=('fastfetch --version; fastfetch --pipe --structure Title:OS:Kernel:Uptime:Shell:CPU:Memory 2>&1 | head -12; echo FF_EXIT=$?')
+BUILD_DEPS=""  # kit libraries (recipe dir names) this build links against; CI rebuilds it only when one of them changes. "" = none

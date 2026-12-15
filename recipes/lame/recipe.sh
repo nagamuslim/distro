@@ -17,3 +17,4 @@ TEST_CMDS=(
  'cd /tmp && lame --silent -b 64 in/tone.wav cbr.mp3 && S=$(wc -c < cbr.mp3) && B=$(head -c 3 cbr.mp3 | od -An -tx1 | tr -d " ") && echo "cbr 64 kbit/s, 2.0 s: $S bytes, first bytes $B (expect about 16000, an ID3/Xing/MPEG header)" && [ "$S" -gt 14000 ] && [ "$S" -lt 19000 ] && echo lame-cbr-ok'
  'cd /tmp && lame --silent -V 2 in/tone.wav vbr.mp3 && S=$(wc -c < vbr.mp3) && echo "vbr -V2: $S bytes" && [ "$S" -gt 3000 ] && lame --silent -b 32 in/tone.wav low.mp3 && L=$(wc -c < low.mp3) && echo "32 kbit/s: $L bytes (must be smaller than 64 kbit/s)" && [ "$L" -lt "$(wc -c < cbr.mp3)" ] && echo lame-bitrates-ok'
 )
+BUILD_DEPS=""  # kit libraries (recipe dir names) this build links against; CI rebuilds it only when one of them changes. "" = none

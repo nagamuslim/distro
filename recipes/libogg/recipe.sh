@@ -5,3 +5,4 @@ LICENSE="BSD-3-Clause"; DESCRIPTION="Ogg bitstream library (static, prefix /)"; 
 CONFIGURE_ARGS=(--prefix=/ --enable-static --disable-shared)
 post_install() { cd "$STAGE" && rm -rf share/doc lib/*.la; }
 TEST_CMDS=('echo "libogg 1.3.6 has no autotools test suite (tests exist only in its CMake build); it is verified through the vorbis and opus-in-ogg round trips in the ffmpeg recipe"')
+BUILD_DEPS=""  # kit libraries (recipe dir names) this build links against; CI rebuilds it only when one of them changes. "" = none
