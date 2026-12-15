@@ -1,68 +1,84 @@
 {
  "recipes": {
   "fastfetch": {
-   "file": "fastfetch-2.72.0-r0.apk",
-   "hash": "904b61d6dbc14db04829c9041337a906ac6210aefaafa7887e6ba2fa3247a9f1"
+   "file": "fastfetch-2.72.0-r1.apk",
+   "hash": "f415f2011c47436620213d3c767bf76ab4b74c350007747ab58568843e2b4cb7",
+   "payload": "912eeb0bb32cd395c7ee7575e9238d765d37d76eabe46ed6d72a9424b90f701a"
   },
   "ffmpeg": {
    "file": "ffmpeg-9.1-r4.apk",
-   "hash": "1cd86e00affe1fe1d78e5df331c4ddbb22f0907d7afca4b36d10a2bf59cb1c8b"
+   "hash": "b4b0844d9e8de78b57617aecea6674ad95d0904509aaf82d41af2c52fcb09827",
+   "payload": "30695bde5383418a3a123208ffedca723d03b81378c60f051748930dde7ba69c"
   },
   "htop": {
    "file": "htop-3.5.3-r2.apk",
-   "hash": "2c92444d66a72d0c75a61fe10b1aeab8c6094e851b9f2808fd85e4a8320cfd72"
+   "hash": "98592e17a22d53ff4530e56a72558c5623cc702b772002aacbc9a8acb2070562",
+   "payload": "4a6ac4281fa21cc561884f03ae820519cb71f5afd9389ed3924fc61acb007cd4"
   },
   "jq": {
    "file": "jq-1.8.2-r2.apk",
-   "hash": "05dfe600d3516b77f8b2bf5b813ac3cc66f7e379e554e7c541e8b247249a6b7a"
+   "hash": "af16b89f06692f96af1a2764e4d36d34644a69b7e5fd9b343d6dbdf122e747ec",
+   "payload": "7918c1731d8dab1244dc1348d42774cbbc0a6a99d448d0b21ab58ac9823658d8"
   },
   "lame": {
    "file": "lame-4.0-r1.apk",
-   "hash": "84a8dcd284cbd0f54ff2943db00e878616bcff2e4091e4959bde2200416987a0"
+   "hash": "b629e0ff4d53a48dddb7e994ed1680584ea796b866e807acff4db320a6cd6c5d",
+   "payload": "c6c3cce7ecd9b1c25fead376708465fd4b4bc88aebdaa4aa88d775075ae1df7d"
   },
   "libcxx": {
    "file": "libcxx-22.1.8-r0.apk",
-   "hash": "382629596df743823ac12bae2911d6beae9079b755ae58f77e298accaf6f8b0c"
+   "hash": "2b4cf709bd08ecc6afc75f36aad6fd2e81b43ac3f6652a87c2df79223c94a9f9",
+   "payload": "9670c5294a8e2ae7691aa4ddd6e7527efb6267c7d284ec6736f440fbbb1db62c"
   },
   "libjpeg-turbo": {
-   "file": "libjpeg-turbo-3.1.3-r2.apk",
-   "hash": "49386f85e56bb7f053fc8fb65f6613f239cac4a43ab6b21bcbf69cd12376af7f"
+   "file": "libjpeg-turbo-3.1.3-r3.apk",
+   "hash": "9f3f1cddeb46c3779858aae9e584640ddb14cad6abb6245e3a05d4cb456fd09e",
+   "payload": "4582ffbd9b314ec79ae41feb72120f818b9ab1b5b7f149fc43199868aac77053"
   },
   "libogg": {
    "file": "libogg-1.3.6-r2.apk",
-   "hash": "e963b5a494140909f5b5e770620268b988332dfa3c4b9b76ff0ff4db875f5d46"
+   "hash": "55919a6c7e17be4957db95ee1d8d0f85140640255c09f95a3b4a632297f4ac29",
+   "payload": "c0a253fee379bb7ced47e1ba39b4d4d06713f2457befa2f85829818963cd06e4"
   },
   "libopus": {
    "file": "libopus-1.6.1-r2.apk",
-   "hash": "7475250e19244b035bb2021bccebc3cc9b283643035feb9647e5754b472f589c"
+   "hash": "0197b2adb4ae900bedcaf18b34691da49fb40862a6935073adfc1ebfb98303bf",
+   "payload": "d485e8e04d362543c914362d959223ac0bfa28909475cef5ca0edc5c9148bf28"
   },
   "libpng": {
    "file": "libpng-1.6.59-r2.apk",
-   "hash": "a502a991478908bba785bf3f6e0ef8835b1f32581b8739e81cadf1e8a6910f42"
+   "hash": "960c97e058173a16454484c8af3b15fc33661d92665095161de6bc9c6448810d",
+   "payload": "bb663f931521d3ce4f35d49bd4bf7c4edc2bcbc780fbaabd38b57625b59b4e7e"
   },
   "libvncserver": {
    "file": "libvncserver-0.9.15-r2.apk",
-   "hash": "bfab22c8d17e40d5c9034830223e8015e4ac2fc10a0dca18403101fddb321fc5"
+   "hash": "4f207ba3f09916d1377944d1f0d1426fe9ec658fe0337942739e3c29886054bc",
+   "payload": "12e466c9ab248b19bcd2c2498214a3c0cf6fac04d1ce5898ddb750d34b90738d"
   },
   "libvorbis": {
    "file": "libvorbis-1.3.7-r2.apk",
-   "hash": "ba70e9a5ebe52ca31b4331001145f037db63776c6b74763337bc4180d971005b"
+   "hash": "0bd74116b747bdb52fd2fac9431faf0f5cf3753489508dd1b30bc085f333fb15",
+   "payload": "b81b9f1471af496c5eeda47b2850d1ba7056e500666e209fb77fce2ce7211ef3"
   },
   "libwebp": {
    "file": "libwebp-1.6.0-r2.apk",
-   "hash": "c51f4dcc53e3c0a0a8c355672aeb9f7c4021450c589b2a8e4ae956785d4568b5"
+   "hash": "dd0c10347ff0d3b6702c12b91b8e1ec7f463efcd588287c06132051644647a42",
+   "payload": "5ab01b3bb10e609e985d3c6114dd26ccdeeb512c861a3f730b46845515cb7293"
   },
   "nano": {
    "file": "nano-9.3-r2.apk",
-   "hash": "53d3ef864eae0d2bbacd0d6273acb4c529e5d7aa2e4a6a337152cf17f9568483"
+   "hash": "f1cbeab71f002b670347edf30de4bddd6c5b2667cf2f385e2825f371b6348b17",
+   "payload": "18a02fda1342a015eb31a2fbe2bddded60d37db39c25cb210b727a04f341c570"
   },
   "speedtest-cli": {
    "file": "speedtest-cli-2.1.3-r0.apk",
-   "hash": "a1d2b817782132c9501bf7e11ed4759bc7098ba0bfd7faa0b55872857d6623e8"
+   "hash": "0c1dbd491c29918c1998f83dbac4b47f770b180c307a72fce27c2dffa20bf7ce",
+   "payload": "b04c996b0b887c949e8c8c7cead578e56b25cd40f2b4522b38cccf256b920c44"
   },
   "x264": {
-   "file": "x264-0.165.3223-r2.apk",
-   "hash": "3cb2d6b99569c243eab3f720c940e578dec1b0373d9961f109df0400908109c8"
+   "file": "x264-0.165.3223-r3.apk",
+   "hash": "0694a7fab2a657bf0c40531acce007530c9c45ad5b4e12b06bd56086e63af5a7",
+   "payload": "02ed5f20e2032cfa7bcea0aeea5f6bf92c618adc7aa10cd85d415ae525d289f3"
   }
  },
  "shards": {
@@ -80,6 +96,7 @@
    "e2fsprogs-1.47.4-r0.apk",
    "erofs-utils-1.9.4-r0.apk",
    "fastfetch-2.72.0-r0.apk",
+   "fastfetch-2.72.0-r1.apk",
    "ffmpeg-9.1-r2.apk",
    "ffmpeg-9.1-r3.apk",
    "ffmpeg-9.1-r4.apk",
@@ -101,6 +118,7 @@
    "libjpeg-turbo-3.1.3-r0.apk",
    "libjpeg-turbo-3.1.3-r1.apk",
    "libjpeg-turbo-3.1.3-r2.apk",
+   "libjpeg-turbo-3.1.3-r3.apk",
    "libogg-1.3.6-r0.apk",
    "libogg-1.3.6-r1.apk",
    "libogg-1.3.6-r2.apk",
@@ -140,6 +158,7 @@
    "x264-0.165.3223-r0.apk",
    "x264-0.165.3223-r1.apk",
    "x264-0.165.3223-r2.apk",
+   "x264-0.165.3223-r3.apk",
    "xz-5.6.4-r0.apk",
    "zlib-1.3.1-r0.apk",
    "zstd-1.5.6-r0.apk"
