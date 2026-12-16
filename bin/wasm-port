@@ -17,6 +17,7 @@ RECIPE_DIR=$(cd "$recipe" && pwd); REL=r0; DEPENDS=; DESCRIPTION=; LICENSE=unkno
 . "$RECIPE_DIR/recipe.sh"; : "${NAME:?}" "${VERSION:?}"; [ -n "$SRC_URL" ] && : "${SRC_SHA256:?SRC_URL needs SRC_SHA256}" || : "${GIT_URL:?GIT_URL+GIT_TAG or SRC_URL+SRC_SHA256}" "${GIT_TAG:?}"
 WORK=${work:-$HOME/port-work/$NAME}; SRC=$WORK/src; BUILD=$WORK/build; STAGE=$WORK/stage; OUT=$WORK/out; JOBS=$jobs; mkdir -p "$WORK/log"
 export SRC BUILD STAGE OUT JOBS RECIPE_DIR WORK WASM_FORBID="$WORK" WASMCC_MAP="$SRC=/src $BUILD=/build $KIT=/kit"
+export SOURCE_DATE_EPOCH="${SOURCE_DATE_EPOCH:-1700000000}"   # reproducible builds: clang __DATE__/__TIME__ and cmake string(TIMESTAMP) honour it (x264, libjpeg-turbo, fastfetch embedded the build date otherwise)
 fetch_gnulib(){ # fetch_gnulib HASH DIR : the exact pinned gnulib commit from the GitHub mirror (savannah and git:// are not reachable from the sandbox)
   [ -d "$2/.git" ] && [ "$(git -C "$2" rev-parse HEAD 2>/dev/null)" = "$1" ] && return 0; rm -rf "$2"; mkdir -p "$2"; git -C "$2" init -q; git -C "$2" remote add origin https://github.com/coreutils/gnulib.git
   git -C "$2" fetch -q --depth 1 origin "$1" && git -C "$2" checkout -q FETCH_HEAD; [ "$(git -C "$2" rev-parse HEAD)" = "$1" ] || { echo "gnulib $1 not obtained"; return 1; }; }
