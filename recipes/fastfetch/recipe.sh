@@ -1,6 +1,6 @@
 # fastfetch (system information tool, C) from the official upstream repo, release tag. Every optional library is switched OFF (X11/Wayland/GL/Vulkan/dbus/dconf/rpm/imagemagick/chafa...):
 # the guest is a headless Linux with /proc and /sys only, and static musl has no dlopen() for the optional plugins anyway.
-NAME=fastfetch; VERSION=2.72.0; GIT_URL=https://github.com/fastfetch-cli/fastfetch.git; GIT_TAG=$VERSION
+NAME=fastfetch; VERSION=2.73.1; GIT_URL=https://github.com/fastfetch-cli/fastfetch.git; GIT_TAG=$VERSION
 DEPENDS=""; LICENSE="MIT"; DESCRIPTION="fast neofetch-like system information tool"
 prepare() {   # this guest has no mmap (the sysroot hides it): fastfetch's SMBIOS reader only falls back to mmap(/dev/mem); a VM has no SMBIOS there anyway, so return "no data"
   cd "$SRC"; grep -q lowland_nommap src/common/impl/smbios.c && return 0
