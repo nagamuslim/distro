@@ -1,0 +1,29 @@
+#!/bin/bash
+# wasm-meson /path/to/src [meson setup args]   (run inside an empty out-of-tree build dir) - meson for wasm32-linux-musl, like wasm-cmake/wasm-configure.
+# Libraries get prefix "/" like the lowland packages. Shared libraries cannot be linked on this target (no dlopen): build the static ones
+# (default_library=static) and run ninja with -k0 if a project insists on building a .so as well. Path remap map goes to ./.wasmcc-map.
+set -e; : "${KIT:?source env.sh first}"
+src=$(realpath "${1:?path to the source dir with meson.build}"); shift; bld=$PWD
+echo "$src=/src $bld=/build $KIT=/kit" > "$bld/.wasmcc-map"
+export WASMCC_QUIET=1 PKG_CONFIG_LIBDIR=$DEPS/lib/pkgconfig PKG_CONFIG_SYSROOT_DIR=$DEPS PKG_CONFIG_PATH=
+cat > "$bld/wasm32.cross" <<X
+[binaries]
+c = ['$KIT/bin/wasmcc']
+cpp = ['$KIT/bin/wasmc++']
+ar = 'llvm-ar-19'
+strip = 'llvm-strip-19'
+nm = 'llvm-nm-19'
+objcopy = 'llvm-objcopy-19'
+pkg-config = 'pkg-config'
+[host_machine]
+system = 'linux'
+cpu_family = 'wasm32'
+cpu = 'wasm32'
+endian = 'little'
+[properties]
+needs_exe_wrapper = true
+[built-in options]
+prefix = '/'
+libdir = 'lib'
+X
+exec meson setup "$bld" "$src" --cross-file "$bld/wasm32.cross" -Dbuildtype=release "$@"
