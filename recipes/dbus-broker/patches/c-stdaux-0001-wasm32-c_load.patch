@@ -1,0 +1,23 @@
+diff --git a/src/c-stdaux-generic.h b/src/c-stdaux-generic.h
+index 6f87fd4..a1bf05c 100644
+--- a/src/c-stdaux-generic.h
++++ b/src/c-stdaux-generic.h
+@@ -666,11 +666,17 @@ static inline uint64_t c_load_64le_aligned(const void *memory, size_t offset) {
+  *
+  * Return: The read value is returned.
+  */
++/* wasm32: size_t/uintptr_t are `unsigned long`, a 32-bit type distinct from uint32_t (unsigned int) */
++#if defined(__wasm32__) && ULONG_MAX == UINT32_MAX
++#  define C_LOAD_EXTRA(_endian, _aligned, _memory, _offset) , unsigned long: c_load_32 ## _endian ## _ ## _aligned ((_memory), (_offset))
++#else
++#  define C_LOAD_EXTRA(_endian, _aligned, _memory, _offset)
++#endif
+ #define c_load(_type, _endian, _aligned, _memory, _offset)                              \
+         (_Generic((_type){ 0 },                                                         \
+                 uint16_t: c_load_16 ## _endian ## _ ## _aligned ((_memory), (_offset)), \
+                 uint32_t: c_load_32 ## _endian ## _ ## _aligned ((_memory), (_offset)), \
+-                uint64_t: c_load_64 ## _endian ## _ ## _aligned ((_memory), (_offset))  \
++                uint64_t: c_load_64 ## _endian ## _ ## _aligned ((_memory), (_offset)) C_LOAD_EXTRA(_endian, _aligned, _memory, _offset) \
+         ))
+ 
+ /**

@@ -1,0 +1,83 @@
+diff --git a/src/launch/launcher.c b/src/launch/launcher.c
+index 7b1fb19..6f8b33a 100644
+--- a/src/launch/launcher.c
++++ b/src/launch/launcher.c
+@@ -2,12 +2,14 @@
+  * Launcher
+  */
+ 
++#define _GNU_SOURCE
+ #include <c-ini.h>
+ #include <c-rbtree.h>
+ #include <c-shquote.h>
+ #include <c-stdaux.h>
+ #include <pwd.h>
+ #include <stdlib.h>
++#include <sched.h>
+ #include <sys/prctl.h>
+ #include <sys/un.h>
+ #include <sys/wait.h>
+@@ -384,16 +386,36 @@ static int launcher_on_child_exit(sd_event_source *source, const siginfo_t *si,
+                              (si->si_code == CLD_EXITED) ? si->si_status : EXIT_FAILURE);
+ }
+ 
++#ifdef __wasm__
++/* wasm32 has no fork(): clone(CLONE_VM|CLONE_VFORK) runs launcher_run_child() on its own stack in a child that shares memory and
++ * suspends the parent until it calls execve() (or _exit()). The file-descriptor table is still copied, so the fcntl()s stay child-local. */
++struct launcher_wasm_child { Launcher *launcher; int fd_controller; };
++static int launcher_wasm_child_main(void *arg) {
++        struct launcher_wasm_child *w = arg;
++        launcher_run_child(w->launcher, w->fd_controller);
++        _exit(1);
++}
++#endif
++
+ static int launcher_fork(Launcher *launcher, int fd_controller) {
+         pid_t pid;
+         int r;
+ 
++#ifdef __wasm__
++        static char child_stack[256 * 1024] __attribute__((aligned(16)));
++        struct launcher_wasm_child w = { launcher, fd_controller };
++
++        pid = clone(launcher_wasm_child_main, child_stack + sizeof(child_stack), CLONE_VM | CLONE_VFORK | SIGCHLD, &w);
++        if (pid < 0)
++                return error_origin(-errno);
++#else
+         pid = fork();
+         if (pid < 0)
+                 return error_origin(-errno);
+ 
+         if (!pid)
+                 launcher_run_child(launcher, fd_controller);
++#endif
+ 
+         r = sd_event_add_child(launcher->event, NULL, pid, WEXITED, launcher_on_child_exit, launcher);
+         if (r < 0)
+diff --git a/src/util/log.c b/src/util/log.c
+index 9edaeaa..dcb9c0b 100644
+--- a/src/util/log.c
++++ b/src/util/log.c
+@@ -81,6 +81,13 @@
+ #include <stdlib.h>
+ #include <sys/ioctl.h>
+ #include <sys/mman.h>
++#ifdef __wasm__
++/* this libc has no mmap(): the only anonymous mappings are log buffers, so plain heap memory stands in (memfd-backed mappings never happen here: no memfd either) */
++#  undef MAP_FAILED
++#  define MAP_FAILED ((void *) -1)
++#  define mmap(addr, len, prot, flags, fd, off) ((fd) < 0 && (len) ? calloc(1, (len)) : MAP_FAILED)
++#  define munmap(addr, len) (free(addr), 0)
++#endif
+ #include <sys/socket.h>
+ #include <sys/syslog.h>
+ #include "util/error.h"
+@@ -238,7 +245,7 @@ static bool log_alloc(Log *log) {
+                  * In case of EINVAL, memfd_create() is not available. We then
+                  * use normal anonymous memory as backing.
+                  */
+-                if (mem_fd != -EINVAL) {
++                if (mem_fd != -EINVAL && mem_fd != -ENOSYS) {
+                         log->error = error_fold(mem_fd);
+                         return false;
+                 }
