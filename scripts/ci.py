@@ -88,7 +88,7 @@ for f in (TMP / 'seed').glob('*.apk'):               # apk downloads "name-versi
 new = {f.name: f for f in (TMP / 'seed').glob('*.apk') if f.name not in published}
 
 # ---- build what changed: libraries first (alphabetical order satisfies today's dependencies), then programs
-dirs = sorted(p.parent for p in (KIT / 'recipes').glob('[!.]*/recipe.sh'))
+dirs = sorted(p.parent for p in (KIT / 'recipes').glob('[!.]*/recipe.sh') if not (p.parent / '.no-ci').exists())   # .no-ci: built by another repo's CI (see the file)
 info = {d: recipe_vars(d) for d in dirs}
 dirs.sort(key=lambda d: (info[d][3] != '1', d.name))
 declared = {d.name: (None if info[d][4] == '__unset__' else info[d][4].split()) for d in dirs}   # BUILD_DEPS="libpng libjpeg-turbo" (recipe dir names); "" = needs no kit library

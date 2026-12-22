@@ -1,0 +1,3 @@
+dbus-broker needs libsystemd (sd-bus/sd-event), which is a product of nagamuslim/systemd-wasm (the patched systemd build), not a library this repo can build.
+It is built by systemd-wasm's CI (.github/workflows/systemd-bump-check.yml, step "dbus-broker, built against the libsystemd of this very build").
+Remove this file if a libsystemd apk is ever published to this repo's release.
