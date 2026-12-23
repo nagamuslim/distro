@@ -6,9 +6,9 @@
    "payload": "1bfc8ee2128bcef25b002d2c7f8c589e085549319517f99bbe13467a8dafdc53"
   },
   "fastfetch": {
-   "file": "fastfetch-2.72.0-r2.apk",
-   "hash": "d18432741ea06777b8fd783bbc168ccda79a7dc700a66e5b16c9425ac8c67468",
-   "payload": "53b03ad6ea1c905243350479c338f53fa4013d4b54462fc646680646b31f47e2"
+   "file": "fastfetch-2.73.1-r0.apk",
+   "hash": "d9e035a9512309e2030585f6df7108a91032747e7c1e56ba10bc79e6ddfda236",
+   "payload": "2ccc1cab4d285a9a7d01c2ae398547b0d72c73b8c859852b11c7ecda14efbc2e"
   },
   "ffmpeg": {
    "file": "ffmpeg-9.1-r4.apk",
@@ -117,6 +117,7 @@
    "erofs-utils-1.9.4-r0.apk",
    "expat-2.7.4-r0.apk",
    "fastfetch-2.72.0-r2.apk",
+   "fastfetch-2.73.1-r0.apk",
    "ffmpeg-9.1-r2.apk",
    "ffmpeg-9.1-r4.apk",
    "file-5.48-r0.apk",
