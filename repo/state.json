@@ -32,7 +32,7 @@
   },
   "libarchive": {
    "file": "libarchive-3.8.11-r0.apk",
-   "hash": "fb5de31c328e7f659635692ae52b3eac1f30e85ab4a2ac15a2a51dfdbc6efadb",
+   "hash": "9e31329ab231db3a61efc5cfcd1604ac55a3db55f1228b04ae1f8415797442a3",
    "payload": "ef8d77a59306bce07631038f44b67a5b6cb4ed142de974426628c5fe69b01d7e"
   },
   "libcxx": {
@@ -62,7 +62,7 @@
   },
   "libsystemd-shim": {
    "file": "libsystemd-shim-260.0-r0.apk",
-   "hash": "dce18a835ca92379aaf3eb7ddb36c5efa2a9370c3c0fd81d14054d7e5bbcabf2",
+   "hash": "50156f4dfce0f087c461c8d3a6d9182788479652c87a5385642e4e1c0a33a441",
    "payload": "40b0f1cd5887a9cb3d37a1692f231bff33283521abdda71d8279d3fbc5fbf434"
   },
   "libvncserver": {
@@ -81,14 +81,14 @@
    "payload": "5ab01b3bb10e609e985d3c6114dd26ccdeeb512c861a3f730b46845515cb7293"
   },
   "linux-pam": {
-   "file": "linux-pam-1.7.4-r0.apk",
-   "hash": "77240ac312200c8afa8a0e903ccc6ea1cac2f867b7810465a85b747343d822ea",
-   "payload": "6af7398b1b890101dee4250b14240ffe51a321b351f684b45275f220d8a0f236"
+   "file": "linux-pam-1.7.4-r1.apk",
+   "hash": "3230e2e1f0cb3a89d587f092413e4a2aae952c8d4a5fd735105c094dc016846a",
+   "payload": "0c28e050c6cd9ab7c89e1354945211b55601d29d7f1c81ead7ce1fa696badded"
   },
   "nano": {
-   "file": "nano-9.3-r2.apk",
-   "hash": "473a3100a689694f9d637c2b68da3180a7696456b4a26c3c36dc4b211c24f8e3",
-   "payload": "18a02fda1342a015eb31a2fbe2bddded60d37db39c25cb210b727a04f341c570"
+   "file": "nano-9.4-r1.apk",
+   "hash": "622c578952094d88038665949dcfd4455a02a4562c761172eb78bc2a33f148d2",
+   "payload": "c96413d39fd620dfa44584024935427d104e37cf527bd1bf7c76ca288fe647af"
   },
   "speedtest-cli": {
    "file": "speedtest-cli-2.1.3-r0.apk",
@@ -118,6 +118,7 @@
    "expat-2.7.4-r0.apk",
    "fastfetch-2.72.0-r2.apk",
    "fastfetch-2.73.1-r0.apk",
+   "fastfetch-2.73.1-r1.apk",
    "ffmpeg-9.1-r2.apk",
    "ffmpeg-9.1-r4.apk",
    "file-5.48-r0.apk",
@@ -150,11 +151,14 @@
    "libwebp-1.6.0-r0.apk",
    "libwebp-1.6.0-r2.apk",
    "linux-pam-1.7.4-r0.apk",
+   "linux-pam-1.7.4-r1.apk",
    "lowland-boot-0.1794062948-r0.apk",
    "lua-5.4.8-r0.apk",
    "make-4.4.1-r0.apk",
    "nano-9.3-r0.apk",
    "nano-9.3-r2.apk",
+   "nano-9.4-r0.apk",
+   "nano-9.4-r1.apk",
    "ncurses-6.6-r0.apk",
    "openssl-3.5.7-r0.apk",
    "patch-2.7.6-r0.apk",
