@@ -1,7 +1,7 @@
 # nano TUI test: edit (incl. UTF-8), save, search, quit, verify the file on disk.   (the guest shell already has LANG=C.UTF-8)
 send cd /tmp && rm -f t.txt\r
 send nano t.txt\r
-expect GNU nano 9\.3
+expect GNU nano 9\.4
 send hello lowland nano\r
 send héllo 日本 utf8
 expect héllo 日本 utf8
