@@ -1,6 +1,6 @@
 # libarchive 3.8.11 (static library only: tar/cpio/zip readers+writers with zlib and xz). systemd's importd/dissect/repart code reads archives with it.
 # Upstream is on GitHub (libarchive/libarchive), tracked like any GitHub-tag recipe. The command-line tools (bsdtar, bsdcpio...) are not built.
-NAME=libarchive; VERSION=3.8.11; GIT_URL=https://github.com/libarchive/libarchive.git; GIT_TAG=v$VERSION
+NAME=libarchive; VERSION=3.8.12; GIT_URL=https://github.com/libarchive/libarchive.git; GIT_TAG=v$VERSION
 LICENSE="BSD-2-Clause"; DESCRIPTION="libarchive $VERSION (static, zlib + liblzma)"; DEPENDS=""; INSTALL_DEP=1; BUILD_DEPS="zlib xz"
 configure() { mkdir -p "$BUILD"; cd "$BUILD"; wasm-cmake "$SRC" -DBUILD_SHARED_LIBS=OFF -DENABLE_TEST=OFF -DENABLE_TAR=OFF -DENABLE_CPIO=OFF -DENABLE_CAT=OFF -DENABLE_UNZIP=OFF \
   -DENABLE_OPENSSL=OFF -DENABLE_LIBB2=OFF -DENABLE_LZ4=OFF -DENABLE_LZO=OFF -DENABLE_ZSTD=OFF -DENABLE_BZip2=OFF -DENABLE_LIBXML2=OFF -DENABLE_EXPAT=OFF \
