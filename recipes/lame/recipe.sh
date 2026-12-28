@@ -1,7 +1,7 @@
 # LAME 4.0 (MP3 encoder library + CLI) from the Ubuntu devel archive. am_cv_func_iconv=no: lame 4.0's lame.h removes the ucs2 tag API but its frontend still calls it when iconv is found (upstream inconsistency); without iconv the frontend takes the plain path.
 # (sourceforge is not reachable from the sandbox)
-NAME=lame; VERSION=4.0; SRC_URL=http://archive.ubuntu.com/ubuntu/pool/main/l/lame/lame_4.0.orig.tar.gz
-SRC_SHA256=3df5124d5ad3a98312ffd7ba6a9b36230e4f8a3e66d3ce0f425e336c32d216eb
+NAME=lame; VERSION=4.1; SRC_URL=http://archive.ubuntu.com/ubuntu/pool/main/l/lame/lame_4.1+dfsg.orig.tar.xz
+SRC_SHA256=2d22f0a22ebccdcabe999b84793ffca1d29a2af6bb51fce2031e113d90a4222f
 LICENSE="LGPL-2.0-or-later"; DESCRIPTION="LAME MP3 encoder: libmp3lame (static) + lame CLI"; DEPENDS=""; INSTALL_DEP=1
 CONFIGURE_ARGS=(--prefix=/ --enable-static --disable-shared --disable-gtktest --disable-nasm --disable-mp3x --disable-mp3rtp --disable-decoder am_cv_func_iconv=no am_cv_lib_iconv=no "CFLAGS=-Os -include locale.h")   # frontend/parse.c calls setlocale() without including <locale.h> (an implicit declaration is an error in modern clang)   # --disable-decoder: lame 4.0 otherwise needs libmpg123 (not in lowland); MP3 output is checked with ffmpeg's own decoder
 post_install() { cd "$STAGE" && rm -rf share/doc share/man lib/*.la; }
