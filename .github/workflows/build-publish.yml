@@ -4,8 +4,8 @@ on:
   workflow_dispatch:
     inputs:
       keep_revs:
-        description: "Revisions to keep per package version (1 = delete older duplicates, 0 = keep everything)"
-        default: "0"
+        description: "Revisions to keep per package version (1 = delete older revisions, 0 = keep everything; empty = repo variable KEEP_REVS, else 1)"
+        default: ""
   push:
     branches: [main]
     paths: ["recipes/**", "patches/**", "bin/**", "scripts/ci.py", "rebuild-sysroot.sh"]
@@ -27,7 +27,7 @@ jobs:
       GH_TOKEN: ${{ github.token }}
       REPO: ${{ github.repository }}
       MODE: ${{ github.event_name == 'pull_request' && 'check' || 'publish' }}
-      KEEP_REVS: ${{ github.event.inputs.keep_revs || '0' }}   # pushes never prune; run the workflow by hand with keep_revs=1 to clean up
+      KEEP_REVS: ${{ github.event.inputs.keep_revs || vars.KEEP_REVS || '1' }}   # manual input, then repo variable KEEP_REVS, then 1
     steps:
       - uses: actions/checkout@v7
 

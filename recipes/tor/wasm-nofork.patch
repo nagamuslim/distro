@@ -1,0 +1,61 @@
+--- a/src/lib/fs/mmap.c	2026-12-27 21:34:18.251880689 +0000
++++ b/src/lib/fs/mmap.c	2026-12-27 21:34:18.275350632 +0000
+@@ -235,6 +235,35 @@
+ 
+   return 0;
+ }
++#elif defined(__wasm__)
++/* wasm32 no-MMU has no mmap(): read the whole file into memory (read-only users only). */
++MOCK_IMPL(tor_mmap_t *,
++tor_mmap_file,(const char *filename))
++{
++  struct stat st;
++  char *data = read_file_to_str(filename, RFTS_BIN|RFTS_IGNORE_MISSING, &st);
++  if (!data)
++    return NULL;
++  if (!st.st_size) {
++    tor_free(data);
++    errno = ERANGE;
++    return NULL;
++  }
++  tor_mmap_t *res = tor_malloc_zero(sizeof(tor_mmap_t));
++  res->data = data;
++  res->size = (size_t)st.st_size;
++  return res;
++}
++MOCK_IMPL(int,
++tor_munmap_file,(tor_mmap_t *handle))
++{
++  if (handle) {
++    char *data = (char *)handle->data;
++    tor_free(data);
++    tor_free(handle);
++  }
++  return 0;
++}
+ #else
+ #error "cannot implement tor_mmap_file"
+ #endif /* defined(HAVE_MMAP) || defined(RUNNING_DOXYGEN) || ... */
+--- a/src/ext/equix/hashx/src/virtual_memory.c	2026-12-27 21:36:42.171415143 +0000
++++ b/src/ext/equix/hashx/src/virtual_memory.c	2026-12-27 21:36:42.179919495 +0000
+@@ -3,6 +3,15 @@
+ 
+ #include "virtual_memory.h"
+ 
++#ifdef __wasm__
++/* wasm cannot map or JIT native pages: plain heap memory, and refuse to make it executable. */
++#include <stdlib.h>
++void* hashx_vm_alloc(size_t bytes) { return calloc(1, bytes); }
++bool hashx_vm_rw(void* ptr, size_t bytes) { (void)ptr; (void)bytes; return true; }
++bool hashx_vm_rx(void* ptr, size_t bytes) { (void)ptr; (void)bytes; return false; }
++void hashx_vm_free(void* ptr, size_t bytes) { (void)bytes; free(ptr); }
++#else
++
+ #ifdef HASHX_WIN
+ #include <windows.h>
+ #else
+@@ -139,3 +148,4 @@
+ 	munmap(ptr, bytes);
+ #endif
+ }
++#endif /* __wasm__ */

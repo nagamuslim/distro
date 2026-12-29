@@ -1,0 +1,23 @@
+--- src/build.zig	2026-12-09 12:12:00.855561219 +0000
++++ src32/build.zig	2026-12-10 04:35:19.014271268 +0000
+@@ -61,7 +61,7 @@
+     const kw_opts_mod = kwOptions(b, stats, jit, jit_threshold, jit_grow, jit_chain_grow_shift, a64_ref, a64_fuzz, a64_fuzz_seed);
+     const kw_opts_jit_mod = if (jit) kw_opts_mod else kwOptions(b, stats, true, jit_threshold, jit_grow, jit_chain_grow_shift, a64_ref, a64_fuzz, a64_fuzz_seed);
+     const wasm64 = b.resolveTargetQuery(.{
+-        .cpu_arch = .wasm64,
++        .cpu_arch = .wasm32,
+         .os_tag = .freestanding,
+         .cpu_model = .{ .explicit = &std.Target.wasm.cpu.mvp },
+         .cpu_features_add = std.Target.wasm.featureSet(if (atomics)
+@@ -106,6 +106,11 @@
+     harness_wasm.rdynamic = true;
+     harness_wasm.root_module.linkLibrary(lib_wasm);
+     b.installArtifact(harness_wasm); // zig-out/bin/kwemu-harness.wasm
++    // user-space flavour: an object to link into a normal (musl) program
++    const harness_obj = b.addObject(.{ .name = "kwemu-harness", .root_module = b.createModule(.{
++        .root_source_file = b.path("src/emu/harness_wasm.zig"), .target = wasm64, .optimize = lib_optimize, .strip = lib_optimize != .Debug,
++        .imports = &.{ .{ .name = "kw_h", .module = kw_h_wasm }, .{ .name = "kwemu_options", .module = kw_opts_mod } } }) });
++    b.getInstallStep().dependOn(&b.addInstallLibFile(harness_obj.getEmittedBin(), "kwemu-harness.o").step);
+     // The wasm64 harness with the JIT tier (test/a64-test.mjs runs it with the
+     // JS host of test/kwemu-jit-host.mjs): imports unkernel.kw_host_jit_* and
+     // exports its function table.

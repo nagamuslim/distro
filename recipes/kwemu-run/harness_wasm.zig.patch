@@ -1,0 +1,60 @@
+--- src/src/emu/harness_wasm.zig	2026-12-09 12:12:00.902401721 +0000
++++ src32/src/emu/harness_wasm.zig	2026-12-10 04:37:39.131038376 +0000
+@@ -11,8 +11,8 @@
+ const kw = @import("kw_h");
+ const harness = @import("harness.zig");
+ 
+-extern "env" fn host_write(fd: i32, ptr: [*]const u8, len: usize) void;
+-extern "env" fn host_now_ns() f64;
++extern fn host_write(fd: i32, ptr: [*]const u8, len: usize) void;
++extern fn host_now_ns() f64;
+ 
+ pub const panic = std.debug.FullPanic(struct {
+     fn f(msg: []const u8, _: ?usize) noreturn {
+@@ -30,24 +30,28 @@
+     return @intFromFloat(@max(0, host_now_ns()));
+ }
+ 
+-var cpu_block: [kw.KW_CPU_SIZE]u8 align(8) = undefined;
+-var scratch: [48 << 20]u8 = undefined;
++extern fn aligned_alloc(alignment: usize, size: usize) ?*anyopaque; // libc (user-space build)
++var cpu_ptr: ?*align(8) [kw.KW_CPU_SIZE]u8 = null;
++var scratch_ptr: ?[*]u8 = null;
++const scratch_len = 16 << 20;
+ var phys: ?[]align(4096) u8 = null;
+ var phys_used: usize = 0; // bytes handed out by the previous run
+-const phys_size = 512 << 20;
++const phys_size = 64 << 20; // guest RAM (user-space build)
+ 
+ export fn kwh_buf(len: usize) ?[*]u8 {
+-    return if (len <= scratch.len) &scratch else null;
++    if (len > scratch_len) return null;
++    if (scratch_ptr == null) scratch_ptr = @ptrCast(aligned_alloc(16, scratch_len) orelse return null);
++    return scratch_ptr;
+ }
+ 
+ export fn kwh_run(elf_len: usize, args_len: usize, flags: u32) i32 {
+     // Fresh zeroed physical memory per run (grown once; re-zero what was used).
++    const scratch = scratch_ptr orelse return -4;
++    if (cpu_ptr == null) cpu_ptr = @ptrCast(@alignCast(aligned_alloc(16, kw.KW_CPU_SIZE) orelse return -1));
+     if (phys) |p| @memset(p[0..phys_used], 0) else {
+-        const pages = phys_size / 65536;
+-        const old = @wasmMemoryGrow(0, pages + 1);
+-        if (old < 0) return -1;
+-        const start = std.mem.alignForward(usize, @as(usize, @intCast(old)) * 65536, 4096);
+-        phys = @as([*]align(4096) u8, @ptrFromInt(start))[0..phys_size];
++        const mem = aligned_alloc(4096, phys_size) orelse return -1;
++        phys = @as([*]align(4096) u8, @ptrCast(@alignCast(mem)))[0..phys_size];
++        @memset(phys.?, 0);
+     }
+     var argv: [harness.max_args - 3][]const u8 = undefined;
+     var argc: usize = 0;
+@@ -62,7 +66,7 @@
+         .stats = flags & 1 != 0,
+         .verbose = flags & 2 != 0,
+         .ref = flags & 4 != 0,
+-    }, phys.?, &cpu_block);
++    }, phys.?, cpu_ptr.?);
+     m.load(scratch[0..elf_len], argv[0..argc], &.{ "HOME=/", "PATH=/bin", "TERM=dumb" }) catch |e| {
+         hostWrite(2, @errorName(e));
+         hostWrite(2, ": cannot load guest\n");

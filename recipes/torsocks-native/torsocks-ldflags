@@ -1,0 +1,5 @@
+#!/bin/sh
+# usage: wasmcc prog.c -o prog $(torsocks-ldflags)
+w=
+for f in connect sendto sendmsg getaddrinfo gethostbyname gethostbyname2 res_query res_send; do w="$w -Wl,--wrap=$f"; done
+echo "${TORWRAP_LIB:-/lib/libtorwrap.a} $w"

@@ -1,0 +1,27 @@
+#!/bin/sh
+# kwdeb file.deb...: unpack aarch64 .deb packages into the kwemu root.
+# No dependency resolution and no maintainer scripts.
+# no "set -e": the guest shell exits silently after the while loop with it
+R=${KWEMU_ROOT:-/var/lib/kwemu/root}
+[ $# -gt 0 ] || { echo "usage: kwdeb file.deb..." >&2; exit 2; }
+mkdir -p "$R/usr/bin" "$R/usr/sbin" "$R/usr/lib" "$R/etc"
+for l in bin sbin lib; do [ -e "$R/$l" ] || ln -s "usr/$l" "$R/$l"; done
+for deb; do
+  deb=$(realpath "$deb"); t=$(mktemp -d)
+  # a .deb is an ar archive: 8-byte magic, then 60-byte headers, each followed by the member
+  off=8; end=$(wc -c < "$deb"); data=
+  while [ "$off" -lt "$end" ]; do
+    hdr=$(tail -c +$((off + 1)) "$deb" 2>/dev/null | head -c 60)
+    name=$(printf %s "$hdr" | cut -c1-16 | tr -d ' /'); size=$(printf %s "$hdr" | cut -c49-58 | tr -d ' ')
+    case $name in data.tar*) data="$t/$name"; tail -c +$((off + 61)) "$deb" 2>/dev/null | head -c "$size" > "$data" ;; esac
+    off=$((off + 60 + size + size % 2))
+  done
+  [ -n "$data" ] || { echo "kwdeb: $deb: no data.tar member" >&2; exit 1; }
+  set -- "$data"
+  case $1 in
+    *.zst) zstd -dc "$1" | tar -xf - -C "$R" ;;
+    *.xz) xz -dc "$1" | tar -xf - -C "$R" ;;
+    *) tar -xf "$1" -C "$R" ;;
+  esac || { echo "kwdeb: $deb: unpack failed" >&2; rm -rf "$t"; exit 1; }
+  rm -rf "$t"; echo "unpacked $(basename "$deb")"
+done

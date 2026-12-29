@@ -1,0 +1,11 @@
+--- src/src/emu/harness.zig	2026-12-09 12:12:00.902067026 +0000
++++ src32/src/emu/harness.zig	2026-12-09 18:39:20.805916790 +0000
+@@ -498,7 +498,7 @@
+             64 => m.sysWrite(a[0], a[1], a[2]),
+             66 => blk: { // writev
+                 var total: u64 = 0;
+-                for (0..a[2]) |i| {
++                for (0..@as(usize, @intCast(a[2]))) |i| {
+                     const base = m.get64(a[1] + i * 16) orelse break :blk neg(EFAULT);
+                     const len = m.get64(a[1] + i * 16 + 8) orelse break :blk neg(EFAULT);
+                     const r = m.sysWrite(a[0], base, len);

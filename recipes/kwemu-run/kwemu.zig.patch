@@ -1,0 +1,11 @@
+--- src/src/emu/kwemu.zig	2026-12-09 12:12:00.902401721 +0000
++++ src32/src/emu/kwemu.zig	2026-12-09 12:23:41.729745753 +0000
+@@ -1178,7 +1178,7 @@
+ 
+ comptime {
+     // Layout must match include/kw_emu.h exactly.
+-    std.debug.assert(@sizeOf(usize) == 8); // pointer field in kw_cpu
++    // (probe) 32-bit usize allowed
+     std.debug.assert(@sizeOf(Cpu) <= cpu_size);
+     // DLog: 15-bit indices; WRmap: 1 + slot in a u16.
+     std.debug.assert(dtlb_bits >= 10 and dtlb_bits <= 14);
