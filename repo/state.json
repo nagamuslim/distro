@@ -15,6 +15,11 @@
    "hash": "c652c84d8f00e87356e62be6ffc309029edd48f61d5e6299237761d166561fe6",
    "payload": "30695bde5383418a3a123208ffedca723d03b81378c60f051748930dde7ba69c"
   },
+  "fzy": {
+   "file": "fzy-1.1-r0.apk",
+   "hash": "d22ade991958b24966ee2e3b6d21189638c6dae0c7ac3388556c186394cc8f3d",
+   "payload": "03540a7fc96079907e8f270bfdbd115193ed1ead025b86381fa64ed6f34c6566"
+  },
   "htop": {
    "file": "htop-3.5.3-r2.apk",
    "hash": "a2b9b9b1287dda777240981478e82a4f4cb3dfcb291ac9eaec521b8e0130c1e1",
@@ -24,6 +29,11 @@
    "file": "jq-1.8.2-r2.apk",
    "hash": "d1b6f0e3b8b473001f6b1a0f5f9066e833161923821c3129b6e9fe05dbbe7ee1",
    "payload": "7918c1731d8dab1244dc1348d42774cbbc0a6a99d448d0b21ab58ac9823658d8"
+  },
+  "kwemu-run": {
+   "file": "kwemu-run-0.4-r0.apk",
+   "hash": "586354d0d82a3ab176e48ccc00871c884affec861237dce3de05fa2f847c6045",
+   "payload": "8ded82447d912ad5c3b07d650f4392670c02753518829a98c3547b05fdc9270b"
   },
   "lame": {
    "file": "lame-4.0-r1.apk",
@@ -39,6 +49,11 @@
    "file": "libcxx-22.1.8-r0.apk",
    "hash": "1b00063f7436a415f93529753d65d544ffb9dd6c739c568a4bf97866cec88a9d",
    "payload": "9670c5294a8e2ae7691aa4ddd6e7527efb6267c7d284ec6736f440fbbb1db62c"
+  },
+  "libevent": {
+   "file": "libevent-2.1.13-r0.apk",
+   "hash": "623dd476df5384d8dc5292d0ef221868665ae822efb9cd762ed7e269c16e8ac4",
+   "payload": "4d3e5c82e5872eabe6bf4f4e7107292bea7057070347fd9d268da53f689428a5"
   },
   "libjpeg-turbo": {
    "file": "libjpeg-turbo-3.1.3-r4.apk",
@@ -62,7 +77,7 @@
   },
   "libsystemd-shim": {
    "file": "libsystemd-shim-260.0-r0.apk",
-   "hash": "50156f4dfce0f087c461c8d3a6d9182788479652c87a5385642e4e1c0a33a441",
+   "hash": "2ec49bc32de4e5b0e6214efca66dabc699bbe9dbd97b7a226e9cd390a062aeb5",
    "payload": "40b0f1cd5887a9cb3d37a1692f231bff33283521abdda71d8279d3fbc5fbf434"
   },
   "libvncserver": {
@@ -95,6 +110,16 @@
    "hash": "44d8cc78ff69aedf95e5ea4768a1a2a2f64996e1a6d752373bd60f2036aeb844",
    "payload": "b04c996b0b887c949e8c8c7cead578e56b25cd40f2b4522b38cccf256b920c44"
   },
+  "tor": {
+   "file": "tor-0.4.9.18-r0.apk",
+   "hash": "3e8831243615e614feace51b59a9d873a8b396df67cd4f25b6c2f3b89b237728",
+   "payload": "1c46e641c57a7655d222f32cac72f552a39af13a8adfae1f7fb8b7abc0131b63"
+  },
+  "torsocks-native": {
+   "file": "torsocks-native-0.2-r0.apk",
+   "hash": "e5b99f97838f9dc51792cae059d3ce17f5bfba6cc2f00b06dd83b138735cbdcd",
+   "payload": "33d6526770a282831d41cd06e8ceb8fe2a863d1a30498875073e362759a69265"
+  },
   "x264": {
    "file": "x264-0.165.3223-r4.apk",
    "hash": "164e0ccf1e818dd815491d8f718dc899d281f4e62aa301e7575c6c26dfb7be0f",
@@ -122,15 +147,18 @@
    "ffmpeg-9.1-r4.apk",
    "file-5.48-r0.apk",
    "findutils-4.10.0-r0.apk",
+   "fzy-1.1-r0.apk",
    "gawk-5.3.1-r0.apk",
    "git-2.55.0-r0.apk",
    "grep-3.11-r0.apk",
    "htop-3.5.3-r2.apk",
    "jq-1.8.2-r2.apk",
+   "kwemu-run-0.4-r0.apk",
    "lame-4.0-r1.apk",
    "less-668-r0.apk",
    "libarchive-3.8.11-r0.apk",
    "libcxx-22.1.8-r0.apk",
+   "libevent-2.1.13-r0.apk",
    "libjpeg-turbo-3.1.3-r4.apk",
    "libogg-1.3.6-r2.apk",
    "libopus-1.6.1-r2.apk",
@@ -156,6 +184,8 @@
    "speedtest-cli-2.1.3-r0.apk",
    "sqlite3-3.51.0-r0.apk",
    "tar-1.35-r0.apk",
+   "tor-0.4.9.18-r0.apk",
+   "torsocks-native-0.2-r0.apk",
    "util-linux-2.42.2-r0.apk",
    "x264-0.165.3223-r4.apk",
    "xz-5.6.4-r0.apk",
